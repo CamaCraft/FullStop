@@ -66,9 +66,6 @@ public class PhysicsDispatchServer {
     private static final double MIN_PROCESS_SPEED_SQR = 3.0 * 3.0;
 
 
-    /** A collision only makes noise/particles when this much speed (m/s) was lost. */
-    private static final double MIN_AESTHETIC_STOPPING_FORCE = 2.0;
-
     @SubscribeEvent
     public static void onLevelTick(TickEvent.LevelTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level) {
@@ -363,8 +360,10 @@ public class PhysicsDispatchServer {
 
         Collision collision = ServerCollisionDetector.detect(entity, fullstop);
 
+        // A collision sounds and throws chips only from impactEffectsMinSpeed lost (12 m/s: a 3-block fall; a jump in place,
+        // a step down a block or a walk into a wall are silent, as in vanilla. Before 2.0.11 a constant 2 m/s: every hop).
         boolean significantImpact = impactFree && !collision.fake()
-                && fullstop.getStoppingForce() > MIN_AESTHETIC_STOPPING_FORCE;
+                && fullstop.getStoppingForce() >= SERVER.impactEffectsMinSpeed.get();
         if (significantImpact) {
             impactAesthetic(entity, collision);
             impactSound(entity, fullstop, collision);

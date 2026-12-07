@@ -189,6 +189,8 @@ public class FullStopCapability {
     private int waterSkipCooldown = 0;
     private int bounceCooldown = 0;
     private int sloshCooldown = 0;
+    /** The game time of this body's last cut by a stonecutter's saw (StonecutterHazard, 2.0.11); MIN_VALUE: never. */
+    private long lastStonecutterCut = Long.MIN_VALUE;
 
     // A fast impact's deceleration lands one tick AFTER the collision flag is set
     // (on the contact tick the entity travels the whole sub-block gap, so little
@@ -1684,6 +1686,15 @@ public class FullStopCapability {
 
     public boolean canPlaySound() {
         return soundCooldown <= 0;
+    }
+
+    /** The game time of this body's last cut by a stonecutter's saw; {@code Long.MIN_VALUE} before the first. */
+    public long lastStonecutterCut() {
+        return lastStonecutterCut;
+    }
+
+    public void noteStonecutterCut(long gameTime) {
+        this.lastStonecutterCut = gameTime;
     }
 
     // Whether the entity is currently past the sound barrier. A sonic boom is

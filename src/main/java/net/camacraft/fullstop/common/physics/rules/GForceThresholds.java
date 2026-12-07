@@ -6,7 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Shared clarity/vertigo math. Clarity raises the g-force an entity can tolerate,
- * vertigo lowers it. Used by the vignette renderer, the audio filter, and the
+ * vertigo lowers it (and so does a concussion, 2.0.11). Used by the vignette renderer, the audio filter, and the
  * capability's g-force smoothing so all three always agree.
  */
 public final class GForceThresholds {
@@ -29,6 +29,12 @@ public final class GForceThresholds {
         MobEffectInstance vertigo = entity.getEffect(ModEffects.VERTIGO.get());
         if (vertigo != null) {
             vertigoLevel = vertigo.getAmplifier() + 1;
+        }
+
+        // a concussed body (a blow to the head, 2.0.11) feels g as under Vertigo of the same level
+        MobEffectInstance concussed = entity.getEffect(ModEffects.CONCUSSED.get());
+        if (concussed != null) {
+            vertigoLevel += concussed.getAmplifier() + 1;
         }
 
         return vertigoLevel - clarityLevel;

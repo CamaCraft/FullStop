@@ -42,7 +42,8 @@
     "LivingEntityGlideMixin",
     "EntityMovementBlockInvoker",
     "CombatTrackerImpactSpeedMixin",
-    "ItemEntityGlassMixin"
+    "ItemEntityGlassMixin",
+    "StonecutterSawMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,5 +1,23 @@
 # FullStop! Changelog
 
+## Unreleased (2.0.12)
+
+### Changed
+- **The stonecutter's effects show no swirls** (2026-12-06). The effects the saw gives (Majrusz's Progressive Difficulty's Bleeding by default) were given with their swirls round the body. Now they come without them; their icon still shows on the HUD and in the inventory. Majrusz's blood drops from a bleeding body, and its blood on the bleeding player's screen, are that mod's own and stay. Setting `Hazards.stonecutter.effectParticles` (off; on gives the swirls back).
+
+## Unreleased (2.0.11)
+
+### Added
+- **The stonecutter's saw cuts whoever stands on it** (2026-12-05). A body standing on the blade of a stonecutter (the strip across the middle of the cutter's top where the saw is drawn, from pixel 1 to 15 along it; the edges of the top are safe) is cut every half second: half a heart (`Hazards.stonecutter.damage` 1.0, `intervalTicks` 10; armour applies), Slowness II for a second and a half (`slownessTicks` 30, `slownessAmplifier` 1), the saw's own sound at the block (`sound`, `minecraft:ui.stonecutter.take_result`; `soundVolume` 0.7), and the effects of a list (`effects`, each `<effect id>:<amplifier>:<ticks>`; Majrusz's Progressive Difficulty's Bleeding I for 5 seconds by default, `majruszsdifficulty:bleeding:0:100`, skipped where that mod isn't installed, as is any effect whose mod is missing). Mobs are cut too (`hurtsMobs`); creative and spectator players, armour stands and bodies that can't be hurt never. The damage type is `fullstop:stonecutter` ("was cut up by a stonecutter"), in `#fullstop:impact_speed`, so a body that fell onto the saw and died of it names the speed it came down at. Vanilla's stonecutter has no entity hook, so the mod gives it an `entityInside` (mixin `StonecutterSawMixin`): it runs only for bodies whose box overlaps a stonecutter's cell and returns at once off the blade; no other block pays anything. `enabled` switches it off.
+- **A blow to the head concusses** (2026-12-05). A head-first impact that hurts (a ceiling flown or bounced into, a launch into a roof) gives the new Concussed effect, the counterpart of the sprain a hard landing gives: 2 seconds per point of damage (3 seconds at least, a minute at most), level II from 6 damage and III from 12; nausea while it lasts (the effect keeps vanilla's nausea up, so it never fades early), a moment of blindness at the blow (half a second plus 0.15 s a point, 3 seconds at most), and every g-force felt as under Vertigo of the same level (the vignette, the muffle and the blackout thresholds). Kinetic Protection on the helmet has already taken its share of the damage the concussion is worked out from, so a protected head is concussed less. A landing still sprains and never concusses; a wall does neither. Settings `concussions` (on) and `concussionStrength` (1.0, scales the durations), Kinetic Damage settings.
+
+### Changed
+- **Tumbler is the new name of the Acrobat enchantment** (2026-12-05). Combat Roll has an enchantment named Acrobat, and the two showed the same name on different things. The boots enchantment that rolls out of a landing is called Tumbler now; its registry id stays `fullstop:acrobat`, so enchanted boots and worlds are untouched, and its settings keep their names (`acrobatPerfectLandingChance`, `acrobatRollChance`, `acrobatRollDamage`). The pack's other enchantment names were checked against Full Stop's: no other clash.
+- **Hops are quiet** (2026-12-05). A body's own impact (a landing, a wall, a ceiling) played the block's fall sound and threw its chips from 2 m/s of speed lost, which is every jump in place (about 9 m/s), every step down a block (8) and every walk into a wall (4.3). It takes `impactEffectsMinSpeed` now, 12 m/s (Kinetic Damage settings): a fall of 3 blocks or more (13 m/s, where vanilla's own landing sound and dust start) sounds and throws chips as before, a drop of 2 blocks (11 m/s) and everything under it is silent. A new key, so a world's saved server config takes the default as it is. Ships' contact sounds (`impactSoundMinSpeed`) are not changed.
+
+### Fixed
+- **The potions have their names** (2026-12-05). Clarity, Vertigo and Acclimation potions, their long, strong and extreme kinds, as splash and lingering potions and tipped arrows, read `item.minecraft.potion.effect.clarity_potion` and the like: the lang file named them under the effect's name (`...effect.clarity`), not the potion's registry name, so every one of the 40 showed its key. The plain contraption damage type (`fullstop:contraption`, a contraption of a kind Full Stop can't tell) has its death lines too ("was struck by a contraption"); the kinds had theirs.
+
 ## Unreleased (2.0.10)
 
 ### Fixed

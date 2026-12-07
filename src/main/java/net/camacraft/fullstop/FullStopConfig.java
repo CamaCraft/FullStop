@@ -216,6 +216,23 @@ public class FullStopConfig {
         public final ForgeConfigSpec.DoubleValue impactSoundMinSpeed;
         public final ForgeConfigSpec.DoubleValue impactSoundVolume;
         public final ForgeConfigSpec.BooleanValue impactParticles;
+        /** A body's own impact sounds and chips from this much speed lost (m/s): 2.0.11, was a constant 2. */
+        public final ForgeConfigSpec.DoubleValue impactEffectsMinSpeed;
+        /** Head-first impacts concuss (2.0.11, {@code server.physics.effects.Concussions}). */
+        public final ForgeConfigSpec.BooleanValue concussions;
+        public final ForgeConfigSpec.DoubleValue concussionStrength;
+        /** The stonecutter's saw (2.0.11, {@code server.physics.hazard.StonecutterHazard}). */
+        public final ForgeConfigSpec.BooleanValue stonecutterHazard;
+        public final ForgeConfigSpec.DoubleValue stonecutterDamage;
+        public final ForgeConfigSpec.IntValue stonecutterIntervalTicks;
+        public final ForgeConfigSpec.BooleanValue stonecutterHurtsMobs;
+        public final ForgeConfigSpec.IntValue stonecutterSlownessTicks;
+        public final ForgeConfigSpec.IntValue stonecutterSlownessAmplifier;
+        public final ForgeConfigSpec.ConfigValue<String> stonecutterSound;
+        public final ForgeConfigSpec.DoubleValue stonecutterSoundVolume;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> stonecutterEffects;
+        /** Whether the saw's effects show particles (2.0.12; off: no swirls, no Majrusz blood while the bleeding is the saw's). */
+        public final ForgeConfigSpec.BooleanValue stonecutterEffectParticles;
         public final ForgeConfigSpec.IntValue newShipGraceTicks;
         public final ForgeConfigSpec.IntValue maxHitChecksPerTick;
         public final ForgeConfigSpec.BooleanValue debugShipCollisionLog;
@@ -581,6 +598,16 @@ public class FullStopConfig {
                     .comment("Default: 12.77")
                     .defineInRange("velocityDamageThresholdVertical", DEFAULT_VELOCITY_DAMAGE_THRESHOLD_VERTICAL, 0, 100);
 
+            this.impactEffectsMinSpeed = builder
+                    .comment("How much speed (m/s) a body must lose in one stop for its impact to play the block's fall sound and throw",
+                            "its chips (a landing, a wall, a ceiling; the damage has its own thresholds above). Reference stops: a jump",
+                            "in place or a step down one block about 8 to 9, a drop of 2 blocks 11, a fall of 3 blocks 13 (where vanilla",
+                            "starts its landing sound and dust), a walk into a wall 4.3, a sprint 5.6. Before 2.0.11 this was 2, and",
+                            "every hop made a noise. Ships' own contact sounds are impactSoundMinSpeed.")
+                    .translation(key("impactEffectsMinSpeed"))
+                    .comment("Default: 12.0")
+                    .defineInRange("impactEffectsMinSpeed", 12.0, 0.0, 1000.0);
+
             this.minimumFallDistance = builder
                     .comment("KINETIC mode: the same vertical threshold expressed as a fall height in blocks - falls (and any other",
                             "impact along gravity) up to this many blocks never deal damage. When set above 0 it REPLACES",
@@ -597,6 +624,21 @@ public class FullStopConfig {
                     .translation(key("fallCushionsHonoured"))
                     .comment("Default: true")
                     .define("fallCushionsHonoured", true);
+
+            this.concussions = builder
+                    .comment("A head-first impact that hurts (a ceiling flown or bounced into, a launch into a roof) concusses the body:",
+                            "the Concussed effect (nausea while it lasts, blind for a moment at the blow, and g-forces felt as under",
+                            "Vertigo), longer and stronger the harder the blow. The counterpart of the sprain a hard landing gives.")
+                    .translation(key("concussions"))
+                    .comment("Default: true")
+                    .define("concussions", true);
+
+            this.concussionStrength = builder
+                    .comment("Scales how long a concussion and its blindness last for a given blow (1 = 2 seconds per point of damage,",
+                            "3 seconds at least, a minute at most; blind for half a second plus 0.15 s a point, 3 seconds at most).")
+                    .translation(key("concussionStrength"))
+                    .comment("Default: 1.0")
+                    .defineInRange("concussionStrength", 1.0, 0.0, 10.0);
 
             this.stretchedTicksFollowed = builder
                     .comment("A body a lag-smoothing mod moved several ticks' worth in one server tick (Smooth Movement on a lagging server:",
@@ -2251,22 +2293,83 @@ public class FullStopConfig {
                     .define("limboLandingsHarmless", true);
             builder.pop();
 
+            builder.comment("Block hazards: vanilla blocks that hurt what stands on them, beyond what vanilla does").push("Hazards");
+
+            builder.comment("The stonecutter's saw: a body standing on the blade (the strip across the middle of the cutter's top, where",
+                            "the saw is drawn; the edges of the top are safe) is cut every few ticks, slowed, and given the effects below.")
+                    .push("stonecutter");
+            this.stonecutterHazard = builder
+                    .comment("Whether the saw cuts at all.")
+                    .translation(key("stonecutterEnabled"))
+                    .comment("Default: true")
+                    .define("enabled", true);
+            this.stonecutterDamage = builder
+                    .comment("Damage per cut (half-hearts; armour applies). 0: no damage, only the slow, the sound and the effects.")
+                    .translation(key("stonecutterDamage"))
+                    .comment("Default: 1.0")
+                    .defineInRange("damage", 1.0, 0.0, 100.0);
+            this.stonecutterIntervalTicks = builder
+                    .comment("Ticks between cuts of one body standing on the blade (10: twice a second, as a cactus pricks).")
+                    .translation(key("stonecutterIntervalTicks"))
+                    .comment("Default: 10")
+                    .defineInRange("intervalTicks", 10, 1, 1200);
+            this.stonecutterHurtsMobs = builder
+                    .comment("Whether mobs standing on the blade are cut too (players always are, outside creative and spectator).")
+                    .translation(key("stonecutterHurtsMobs"))
+                    .comment("Default: true")
+                    .define("hurtsMobs", true);
+            this.stonecutterSlownessTicks = builder
+                    .comment("How long each cut slows the body (Slowness, ticks). 0: no slow.")
+                    .translation(key("stonecutterSlownessTicks"))
+                    .comment("Default: 30")
+                    .defineInRange("slownessTicks", 30, 0, 1200);
+            this.stonecutterSlownessAmplifier = builder
+                    .comment("The Slowness level of that slow, from 0 (Slowness I, 15 percent slower) up.")
+                    .translation(key("stonecutterSlownessAmplifier"))
+                    .comment("Default: 1")
+                    .defineInRange("slownessAmplifier", 1, 0, 9);
+            this.stonecutterSound = builder
+                    .comment("The sound a cut plays at the cutter (a sound event id; empty for none).")
+                    .translation(key("stonecutterSound"))
+                    .comment("Default: minecraft:ui.stonecutter.take_result")
+                    .define("sound", "minecraft:ui.stonecutter.take_result");
+            this.stonecutterSoundVolume = builder
+                    .comment("How loud that sound is.")
+                    .translation(key("stonecutterSoundVolume"))
+                    .comment("Default: 0.7")
+                    .defineInRange("soundVolume", 0.7, 0.0, 4.0);
+            this.stonecutterEffects = builder
+                    .comment("Status effects each cut gives, as <effect id>:<amplifier>:<ticks> (the amplifier from 0 = level I). An",
+                            "effect whose mod isn't installed is skipped. majruszsdifficulty:bleeding:0:100 is Majrusz's Progressive",
+                            "Difficulty's Bleeding I for 5 seconds.")
+                    .translation(key("stonecutterEffects"))
+                    .defineListAllowEmpty("effects", List.of("majruszsdifficulty:bleeding:0:100"),
+                            o -> o instanceof String s && !s.isBlank());
+            this.stonecutterEffectParticles = builder
+                    .comment("Whether the effects above show their swirls round the body. Off: none (the effect's icon still shows;",
+                            "Majrusz's blood drops from a bleeding body are its own and stay).")
+                    .translation(key("stonecutterEffectParticles"))
+                    .comment("Default: false")
+                    .define("effectParticles", false);
+            builder.pop();
+            builder.pop();
+
             builder.comment("Enchantments").push("Enchantments");
 
             this.acrobatPerfectLandingChance = builder
-                    .comment("Acrobat (boots, I to III): the chance per level that a fall that would hurt is landed perfectly and",
+                    .comment("Tumbler (boots, I to III; registry id fullstop:acrobat): the chance per level that a fall that would hurt is landed perfectly and",
                             "deals nothing (no sprain either), rolled once per landing. 0.02: 2, 4 and 6 percent.")
                     .translation(key("acrobatPerfectLandingChance"))
                     .comment("Default: 0.02")
                     .defineInRange("acrobatPerfectLandingChance", 0.02, 0.0, 0.33);
             this.acrobatRollChance = builder
-                    .comment("Acrobat: the chance per level that a landing not stuck perfectly is rolled out of, dealing",
+                    .comment("Tumbler: the chance per level that a landing not stuck perfectly is rolled out of, dealing",
                             "acrobatRollDamage of its damage (and of its sprain). 0.1: 10, 20 and 30 percent.")
                     .translation(key("acrobatRollChance"))
                     .comment("Default: 0.1")
                     .defineInRange("acrobatRollChance", 0.1, 0.0, 0.33);
             this.acrobatRollDamage = builder
-                    .comment("Acrobat: the share of a landing's damage taken when it is rolled out of.")
+                    .comment("Tumbler: the share of a landing's damage taken when it is rolled out of.")
                     .translation(key("acrobatRollDamage"))
                     .comment("Default: 0.5")
                     .defineInRange("acrobatRollDamage", 0.5, 0.0, 1.0);

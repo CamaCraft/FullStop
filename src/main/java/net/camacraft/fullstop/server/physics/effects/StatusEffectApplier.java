@@ -87,19 +87,26 @@ public class StatusEffectApplier {
     }
 
     /**
-     * Hard landings sprain the legs and slow the entity down for a while.
-     * Landing-only by design: ramming something sideways (a wall) is not a sprain.
+     * Hard landings sprain the legs and slow the entity down for a while; hard head-first stops (a ceiling) concuss it
+     * ({@link Concussions}, 2.0.11). Ramming something sideways (a wall) does neither.
      * (A body landing on another body is BodyCollisions' own hurt, never this.)
      */
     public static void applyDamageEffects(Entity entity, FullStopCapability fullstop, Collision collision, double damage) {
         if (damage <= 0) return;
-        // A real fall only: in zero gravity a feet-first bump into a floor sprains nothing.
-        if (!fullstop.isFall()) return;
+        // A real fall sprains: in zero gravity a feet-first bump into a floor sprains nothing. A head-first stop concusses.
+        boolean fall = fullstop.isFall();
+        boolean head = !fall && fullstop.isMostlyUpward();
+        if (!fall && !head) return;
 
         if (!(entity instanceof LivingEntity livingEntity)) return;
         if (DamageImmunityRules.isDamageImmune(livingEntity)) return;
         if (fullstop.getIsDamageImmune()) return;
         if (entity.isInvulnerable()) return;
+
+        if (head) {
+            Concussions.concuss(livingEntity, damage);
+            return;
+        }
 
         int fallProtLevel = livingEntity.getItemBySlot(EquipmentSlot.FEET).getEnchantmentLevel(Enchantments.FALL_PROTECTION);
         // a landing Acrobat rolled out of sprains by its share (a perfect one deals nothing and never gets here)

@@ -6,6 +6,7 @@
     "minecraft:stalagmite",
     "minecraft:fall",
     "minecraft:fly_into_wall",
+    "fullstop:stonecutter",
     { "id": "supplementaries:bamboo_spikes", "required": false },
     { "id": "twilightforest:thorns", "required": false },
     { "id": "twilightforest:spiked", "required": false },
