@@ -7,6 +7,7 @@ import net.camacraft.fullstop.common.data.Collision;
 import net.camacraft.fullstop.common.particle.CollisionParticleSpawner;
 import net.camacraft.fullstop.common.physics.rules.DamageImmunityRules;
 import net.camacraft.fullstop.common.physics.rules.PhysicsClaims;
+import net.camacraft.fullstop.common.physics.rules.PointedBlocks;
 import net.camacraft.fullstop.common.sound.FSSoundPlayer;
 import net.camacraft.fullstop.server.physics.collision.ServerCollisionDetector;
 import net.camacraft.fullstop.server.physics.damage.KineticDamageApplier;
@@ -369,12 +370,15 @@ public class PhysicsDispatchServer {
             impactSound(entity, fullstop, collision);
         }
 
+        // A landing on a pointed block's upward point (a dripstone tip) the rays passed over: they take floors only from
+        // 10 m/s down and can miss a narrow tip. Billed with that block; everything else goes on with the rays' collision.
+        Collision billed = impactFree ? PointedBlocks.withLanding(entity, fullstop, collision) : collision;
         double damage = impactFree && !billedThroughVehicle(entity, fullstop)
-                ? KineticDamageCalculator.calculateDamage(entity, fullstop, collision) : 0;
+                ? KineticDamageCalculator.calculateDamage(entity, fullstop, billed) : 0;
         boolean debugLog = SERVER.debugImpactLog.get()
-                && (!collision.fake() || fullstop.getStoppingForce() > DEBUG_LOG_MIN_STOPPING_FORCE);
+                && (!billed.fake() || fullstop.getStoppingForce() > DEBUG_LOG_MIN_STOPPING_FORCE);
         if (debugLog) {
-            debugImpact(entity, fullstop, collision, damage);
+            debugImpact(entity, fullstop, billed, damage);
         }
 
         boolean brokeBlock = false;
@@ -390,7 +394,7 @@ public class PhysicsDispatchServer {
 
         // Running, flying or falling into a Valkyrien Skies ship is a collision between two bodies,
         // not a wall impact: momentum both ways, damage from the speed really lost.
-        Collision damageCollision = collision;
+        Collision damageCollision = billed;
         ShipEntityHits.Outcome shipHit = impactFree
                 ? ShipEntityHits.onEntityImpact(entity, fullstop, collision, brokeBlock) : null;
         if (shipHit != null && shipHit.handled()) {

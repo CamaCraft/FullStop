@@ -157,17 +157,18 @@ public class KineticDamageCalculator {
         // A pointed block (data: PointedBlocks - pointed dripstone, Supplementaries' spikes, any pack's) met at its
         // point hurts from the first block of exceedance, more the faster; rammed on its side, its flat side damage.
         // Only on real contact with real deceleration: the one-tick-lookahead ray sees points BEFORE contact, and
-        // without a stopping-force requirement merely walking toward a column dealt damage.
-        Vec3 before = fullstop.getPreImpactWorldVelocity();
-        PointedBlocks.Hit point = PointedBlocks.collisionHit(entity, collision, before, before.subtract(fullstop.getCurrentWorldVelocity()));
+        // without a stopping-force requirement merely walking toward a column dealt damage. A landing on an upward
+        // point (found under the feet when the rays missed it: PointedBlocks.withLanding, in the dispatcher) hurts from
+        // the rule's least speed, a hop included; a body rising into a hanging point only as fast as a ceiling hurts.
+        PointedBlocks.Hit point = PointedBlocks.collisionHit(entity, fullstop, collision);
         if (point != null) {
             GravityFrame frame = fullstop.getFrame();
             boolean alongVertical = Math.abs(frame.vertical(point.tip())) > 0.7;
-            if ((alongVertical ? verticalEvidence : horizontalEvidence) && point.speed() > point.rule().minSpeed()) {
-                // a fall onto an upward point takes vanilla's Jump Boost allowance (VANILLA_PARITY)
-                boolean ontoUpwardPoint = isFall && frame.vertical(point.tip()) > 0.7;
-                return PointedBlocks.damage(point.rule(), point.speed(), alongVertical, weightless,
-                        ontoUpwardPoint ? jumpBonus : 0.0);
+            if ((alongVertical ? verticalEvidence : horizontalEvidence)
+                    && point.speed() > PointedBlocks.leastSpeed(point, frame, weightless)) {
+                // a landing on an upward point takes vanilla's Jump Boost allowance
+                double jump = point.landing() && entity instanceof LivingEntity living ? VanillaFall.jumpBoostBonus(living) : 0.0;
+                return PointedBlocks.damage(point.rule(), point.speed(), alongVertical, weightless, jump, point.landing());
             }
         } else if (!isDownwardImpact) {
             // Ramming a point's side: needs an actual horizontal hit + a real (walking-speed) deceleration, not just

@@ -71,21 +71,24 @@ public class KineticDamageApplier {
 
     private static boolean applyBlockCollisionDamage(Entity entity, FullStopCapability fullstop, Collision collision,
                                                      double damage, VelocityDisplay velocity) {
-        boolean downward = fullstop.isMostlyDownward();
-        boolean upward = fullstop.isMostlyUpward();
+        // Met at a pointed block's point (PointedBlocks): its own damage type (dripstone's stalagmite), for a landing on
+        // the point or a ram into one at the side; a body rising into a point from below hits a ceiling. A landing on an
+        // upward point is a fall whatever the body's speed across (a sprint-jump onto a tip): the boots and Feather
+        // Falling take it.
+        PointedBlocks.Hit point = PointedBlocks.collisionHit(entity, fullstop, collision);
+        boolean landing = point != null && point.landing();
+        boolean downward = landing || fullstop.isMostlyDownward();
+        boolean upward = !landing && fullstop.isMostlyUpward();
         // Downward is body-relative (the boots, the crush factor, a belly flop into water); a
         // FALL also needs gravity (the fall damage type, Feather Falling, the stalagmite).
-        boolean fall = fullstop.isFall();
+        boolean fall = landing || fullstop.isFall();
         boolean waterFlop = collision.collisionType == Collision.CollisionType.WATER
                 && downward && KineticDamageCalculator.isBellyFlop(entity);
 
-        // Met at a pointed block's point (PointedBlocks): its own damage type (dripstone's stalagmite), for a fall onto
-        // the point or a ram into one at the side; a body rising into a point from below hits a ceiling.
-        Vec3 before = fullstop.getPreImpactWorldVelocity();
-        PointedBlocks.Hit point = PointedBlocks.collisionHit(entity, collision, before, before.subtract(fullstop.getCurrentWorldVelocity()));
         boolean pointVertical = point != null && Math.abs(fullstop.getFrame().vertical(point.tip())) > 0.7;
         net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> pointType =
-                point != null && point.speed() > point.rule().minSpeed() && (fall || !pointVertical) ? point.rule().damageType() : null;
+                point != null && point.speed() > PointedBlocks.leastSpeed(point, fullstop.getFrame(), fullstop.isWeightless())
+                        && (landing || !pointVertical) ? point.rule().damageType() : null;
         DamageSource customSource = FullStopDamageSources.kineticSelf(
                 entity, velocity, downward, upward, fall, pointType, waterFlop);
 

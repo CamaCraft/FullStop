@@ -153,9 +153,10 @@ public final class FullStopTags {
 
     /**
      * Soft vegetation a moving Valkyrien Skies ship ploughs straight through, breaking it (leaves,
-     * saplings, flowers, tall grass, vines, sugar cane, berry bushes...). VS lets ships pass
-     * through leaves without a collision, so FullStop checks the hull against these itself. No
-     * water plants: breaking those would leave water where a hull just was.
+     * saplings, flowers, tall grass, vines, sugar cane, berry bushes, seagrass, snow layers...). VS
+     * lets ships pass through leaves without a collision, so FullStop checks the hull against these
+     * itself. Seagrass leaves its own water source where it stood; a waterlogged block is never
+     * broken (its water would be let loose), and kelp is not listed (a column would come down).
      */
     public static final TagKey<Block> SHIP_SWEEPABLE = blockTag("ship_sweepable");
 

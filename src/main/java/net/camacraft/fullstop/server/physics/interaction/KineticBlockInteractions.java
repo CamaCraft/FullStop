@@ -1142,7 +1142,11 @@ public class KineticBlockInteractions {
             BlockState state = level.getBlockState(pos);
             BlockHitResult hitResult = impactedHits.get(i);
 
-            if (state.getBlock() instanceof PointedDripstoneBlock && hitResult.getDirection().getAxis().isHorizontal()) {
+            // Only a hanging one (a stalactite) is knocked loose: it falls on what is under it. A stalagmite rammed on its
+            // side is a plain block of its hardness (knocked loose it only dropped back into its place, or broke the
+            // column standing on it).
+            if (state.getBlock() instanceof PointedDripstoneBlock && hitResult.getDirection().getAxis().isHorizontal()
+                    && state.getValue(PointedDripstoneBlock.TIP_DIRECTION) == net.minecraft.core.Direction.DOWN) {
                 // A spike on a Valkyrien Skies ship stays with it: the ship holds its blocks, and
                 // a falling block at its shipyard position would appear far out in the world.
                 if (GravityBlockHandler.onShip(level, pos)) continue;

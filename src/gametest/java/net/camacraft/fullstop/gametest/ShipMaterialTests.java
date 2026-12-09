@@ -17,6 +17,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -194,7 +195,14 @@ public final class ShipMaterialTests {
         helper.assertTrue(!ShipMaterials.sweepable(waterlogged), "waterlogged leaves must never be swept (no water let loose)");
         helper.assertTrue(ShipMaterials.sweepable(Blocks.TALL_GRASS.defaultBlockState()), "tall grass must be swept");
         helper.assertTrue(!ShipMaterials.sweepable(Blocks.WHEAT.defaultBlockState()), "crops must not be swept");
-        helper.assertTrue(!ShipMaterials.sweepable(Blocks.KELP.defaultBlockState()), "water plants must not be swept");
+        helper.assertTrue(!ShipMaterials.sweepable(Blocks.KELP.defaultBlockState()), "kelp must not be swept");
+        // seagrass holds its own water source, which breaking it leaves where it was; snow layers are soft cover
+        helper.assertTrue(ShipMaterials.sweepable(Blocks.SEAGRASS.defaultBlockState()), "seagrass must be swept");
+        helper.assertTrue(ShipMaterials.sweepCandidate(Blocks.TALL_SEAGRASS.defaultBlockState()), "tall seagrass must be swept");
+        helper.assertTrue(ShipMaterials.sweepable(Blocks.SNOW.defaultBlockState().setValue(SnowLayerBlock.LAYERS, 3)), "snow layers must be swept");
+        helper.assertTrue(!ShipMaterials.sweepable(Blocks.SMALL_DRIPLEAF.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true)),
+                "a waterlogged dripleaf must never be swept (no water let loose)");
         // Even the flimsiest solid hull block is tougher than leaves (and sweeping skips the contest anyway).
         helper.assertTrue(tough(helper, natural) < tough(helper, Blocks.OAK_SLAB.defaultBlockState()),
                 "leaves should be weaker than a plank slab");

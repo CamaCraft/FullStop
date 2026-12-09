@@ -36,7 +36,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -84,7 +91,17 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * along the opposite of the point, and it must be most of the motion (within 60 degrees). Such a hit deals
  * {@code (1 + max(speed - threshold, 0) * multiplier) * kineticDamageMultiplier}; in VANILLA_PARITY mode vanilla's
  * stalagmite rule ({@code (fall distance - 1) * multiplier}) for the fall distance of that speed. Pointed dripstone keeps
- * exactly the numbers its old hardcoded rule had (the upward point a fall's stalagmite, any other ram of it 2).
+ * the numbers of its old hardcoded rule for a ram into a point.
+ *
+ * <p><b>Landings:</b> a point that stands up along the body's own up (its gravity frame) hurts a body that comes down on
+ * it from the rule's least speed, whatever the body's speed across (a sprint-jump onto a tip lands on it as squarely as
+ * a drop does), found from what holds its feet when the rays missed it ({@link #withLanding}): the rays take floors only
+ * from 10 m/s down and can pass beside a narrow tip, so before 2.0.13 a hop onto a dripstone tip never met its point.
+ * With the vanilla fall curve (the default) a landing costs vanilla's stalagmite for the fall that lands at that speed,
+ * {@code (blocks + 2 - safeFallDistance) * multiplier}, and at least a point ({@link #LANDING_LEAST}). Only the point's
+ * own face counts: a body that strikes the side of a vertical point, or lands on the floor beside it, meets a plain
+ * block. A body rising into a hanging point is hurt by it only from the speed a ceiling starts to hurt at
+ * ({@link #leastSpeed}): a jump into a stalactite costs nothing, as in vanilla; a launch into one more than a ceiling.
  *
  * <p><b>Where:</b> a block impact ({@link KineticDamageCalculator}, {@link #collisionHit}), a passable point met from
  * inside its block ({@link #entityInside}, mixin {@code PointedEntityInsideMixin}), and a ship's hull: a body running
@@ -100,6 +117,14 @@ public final class PointedBlocks {
     private static final double AIM_COS = 0.7;
     /** A side ram's least stopping force (m/s): about walking pace, as dripstone's sideways rule had it. */
     private static final double SIDE_MIN_STOPPING = 2.0;
+    /** A point stands along the body's up (or down) when within about 45 degrees of it. */
+    private static final double VERTICAL_COS = 0.7;
+    /** The least a landing on an upward point costs (points, before kineticDamageMultiplier): half a heart. */
+    public static final double LANDING_LEAST = 1.0;
+    /** Below this much speed lost along the body's down (m/s) no landing is looked for under its feet. */
+    private static final double LANDING_LOOK_MPS = 2.0;
+    /** How far under the feet (blocks) a landing looks for the point that holds them. */
+    private static final double FEET_PROBE = 0.05;
 
     /** One rule from data. {@code point} null with {@code all}: every side is a point. */
     public record Rule(ResourceLocation id, List<Block> blocks, List<TagKey<Block>> tags, @Nullable String property,
@@ -122,8 +147,11 @@ public final class PointedBlocks {
         }
     }
 
-    /** A hit into a point: the rule, the struck state and the speed into the point (m/s). */
-    public record Hit(Rule rule, BlockState state, double speed, Vec3 tip) {
+    /**
+     * A hit into a point: the rule, the struck state, the speed into the point (m/s), the point's direction in the
+     * world, and whether it is a landing (a body that gravity pulls came down on a point standing up along its up).
+     */
+    public record Hit(Rule rule, BlockState state, double speed, Vec3 tip, boolean landing) {
     }
 
     private static volatile Map<Block, Rule> byBlock = Map.of();
@@ -243,16 +271,48 @@ public final class PointedBlocks {
      * @param jumpBonus  vanilla's Jump Boost allowance (a fall onto an upward point), else 0
      */
     public static double damage(Rule rule, double speed, boolean vertical, boolean weightless, double jumpBonus) {
+        return damage(rule, speed, vertical, weightless, jumpBonus, false);
+    }
+
+    /**
+     * As above; {@code landing}: a body came down on a point standing up along its up. A landing costs at least
+     * {@link #LANDING_LEAST}; with the vanilla fall curve (the default) it costs vanilla's stalagmite for the fall that
+     * lands at {@code speed}: two blocks more than that fall, past {@code safeFallDistance}, times the multiplier (with
+     * the defaults 1 for a hop onto a tip or a jump on it, 3.6 for a 3-block fall, 8.4 for 5 and 18.6 for 10). A rule
+     * with a threshold of its own keeps the straight line from that threshold.
+     */
+    public static double damage(Rule rule, double speed, boolean vertical, boolean weightless, double jumpBonus, boolean landing) {
         double multiplier = rule.multiplierOrDefault();
+        double kinetic = SERVER.kineticDamageMultiplier.get();
+        double least = landing ? LANDING_LEAST : 0.0;
         if (SERVER.fallDamageMode.get() == FullStopConfig.FallDamageMode.VANILLA_PARITY) {
             // vanilla's stalagmite: causeFallDamage(distance + 2, 2.0) -> (d + 2 - 3 - jump) points, times the multiplier
             double dist = VanillaFall.equivalentFallDistance(speed);
-            return Math.max(dist - 1.0 - jumpBonus, 0.5) * multiplier * SERVER.kineticDamageMultiplier.get();
+            return Math.max(Math.max(dist - 1.0 - jumpBonus, 0.5) * multiplier, least) * kinetic;
+        }
+        if (landing && Double.isNaN(rule.threshold()) && KineticDamageCalculator.vanillaFallCurve()) {
+            double blocks = VanillaFall.equivalentFallDistance(speed) + 2.0 - SERVER.safeFallDistance.get() - jumpBonus;
+            return Math.max(blocks * multiplier, least) * kinetic;
         }
         double threshold = !Double.isNaN(rule.threshold()) ? rule.threshold()
                 : vertical && !weightless ? KineticDamageCalculator.verticalThresholdMps()
                 : SERVER.velocityDamageThresholdHorizontal.get();
-        return (1.0 + Math.max(speed - threshold, 0.0) * multiplier) * SERVER.kineticDamageMultiplier.get();
+        return Math.max(1.0 + Math.max(speed - threshold, 0.0) * multiplier, least) * kinetic;
+    }
+
+    /**
+     * The least speed into {@code hit}'s point that counts: the rule's own, except for a body rising into a point that
+     * hangs down along its down (a stalactite above a jumper; not in zero gravity), which must come at least as fast as
+     * a ceiling starts to hurt at (the vertical threshold; in VANILLA_PARITY the speed of a fall of vanilla's safe
+     * distance). A jump into a hanging tip costs nothing, as in vanilla, and no concussion.
+     */
+    public static double leastSpeed(Hit hit, GravityFrame frame, boolean weightless) {
+        double least = hit.rule().minSpeed();
+        if (weightless || hit.landing() || frame.vertical(hit.tip()) > -VERTICAL_COS) return least;
+        double ceiling = SERVER.fallDamageMode.get() == FullStopConfig.FallDamageMode.VANILLA_PARITY
+                ? VanillaFall.impactSpeedForFallDistance(VanillaFall.SAFE_FALL_DISTANCE)
+                : KineticDamageCalculator.verticalThresholdMps();
+        return Math.max(least, ceiling);
     }
 
     /** A ram of a pointed block's side: its flat side damage (0 when it has none), kineticDamageMultiplier included. */
@@ -265,12 +325,21 @@ public final class PointedBlocks {
     // ------------------------------------------------------------------
 
     /**
-     * The first struck block of {@code collision} whose point the body ran into, or null. {@code lost} is the speed the
-     * body lost this tick (world frame, m/s), {@code before} its velocity before the impact.
+     * The first struck block of {@code collision} whose point the body ran into, or null: the body's velocity before
+     * the impact and the speed it lost this tick (world frame, m/s) from its capability. A landing (a body gravity pulls
+     * coming down on a point that stands up along its up) counts whatever the body's speed across; any other hit must
+     * be most of the motion (within 60 degrees of straight at the point). A world block must have been struck on the
+     * point's own face (a point on every side: any face): the side of a stalagmite, or the floor beside it, is no
+     * point. A ship's block is judged by the cone alone (its hit faces are the ship's; the hull's own contact rules
+     * decide its side in {@link #hullDamage}).
      */
     @Nullable
-    public static Hit collisionHit(Entity entity, Collision collision, Vec3 before, Vec3 lost) {
-        if (!enabled()) return null;
+    public static Hit collisionHit(Entity entity, FullStopCapability cap, Collision collision) {
+        if (!enabled() || collision.blockStates.isEmpty()) return null;
+        Vec3 before = cap.getPreImpactWorldVelocity();
+        Vec3 lost = before.subtract(cap.getCurrentWorldVelocity());
+        GravityFrame frame = cap.getFrame();
+        boolean weightless = cap.isWeightless();
         Level level = entity.level();
         for (int i = 0; i < collision.blockStates.size(); i++) {
             BlockState state = collision.blockStates.get(i);
@@ -280,11 +349,90 @@ public final class PointedBlocks {
             Vec3 tip = worldTip(level, pos, rule, state, before);
             if (tip == null) continue;
             double into = -before.dot(tip);
-            if (!(into > 0.0) || into < INTO_COS * before.length()) continue;
+            if (!(into > 0.0)) continue;
+            if (!rule.all() && pos != null && !Ships.inShipyard(level, pos)) {
+                BlockHitResult hit = i < collision.impactedHits.size() ? collision.impactedHits.get(i) : null;
+                if (hit == null || hit.getDirection() != rule.tip(state)) continue;
+            }
+            boolean landing = !weightless && frame.vertical(tip) > VERTICAL_COS;
+            if (!landing && into < INTO_COS * before.length()) continue;
             double stopped = -lost.dot(tip);
-            return new Hit(rule, state, stopped, tip);
+            return new Hit(rule, state, stopped, tip, landing);
         }
         return null;
+    }
+
+    /**
+     * {@code rays} with the pointed block a landing came down on put first, when the rays didn't meet its point: the
+     * body has just landed (on the ground or with a vertical hit, having lost at least {@link #LANDING_LOOK_MPS} along its
+     * own down this tick, gravity pulling it) and a world block holding its feet is a point standing up along its up
+     * (its collision shape reaches into the thin slab under the feet). The rays look for floors only from 10 m/s down and
+     * can pass beside a narrow tip. Returns {@code rays} itself (nothing allocated) whenever there is no such landing.
+     * Cost: three field reads for a body that isn't landing; a landing reads the few cells under its feet and their
+     * pointed rules (a map lookup each), and the collision shape only of a pointed block.
+     * Ship decks are found by Full Stop's ship contacts ({@code ShipEntityHits}, {@link #hullDamage}).
+     */
+    public static Collision withLanding(Entity entity, FullStopCapability cap, Collision rays) {
+        // field reads first: this runs for every moving body every tick, and only a landing goes further
+        if (!(cap.getVerticalStoppingForce() >= LANDING_LOOK_MPS) || cap.isWeightless() || !enabled()) return rays;
+        if (!entity.onGround() && !cap.hadRecentVerticalHit()) return rays;
+        GravityFrame frame = cap.getFrame();
+        // it came down: the vertical stop was a landing, not a rise into a ceiling
+        if (!(frame.vertical(cap.getPreImpactWorldVelocity()) < 0.0)) return rays;
+        Hit already = collisionHit(entity, cap, rays);
+        if (already != null && already.landing()) return rays;
+        if (!(entity.level() instanceof net.minecraft.server.level.ServerLevel level)) return rays;
+
+        // the slab just under the feet, along the frame's (nearest axis) down
+        AABB box = entity.getBoundingBox();
+        double probe = FEET_PROBE;
+        AABB feet = switch (frame.nearestUp()) {
+            case UP -> new AABB(box.minX, box.minY - probe, box.minZ, box.maxX, box.minY + 1.0e-4, box.maxZ);
+            case DOWN -> new AABB(box.minX, box.maxY - 1.0e-4, box.minZ, box.maxX, box.maxY + probe, box.maxZ);
+            case EAST -> new AABB(box.minX - probe, box.minY, box.minZ, box.minX + 1.0e-4, box.maxY, box.maxZ);
+            case WEST -> new AABB(box.maxX - 1.0e-4, box.minY, box.minZ, box.maxX + probe, box.maxY, box.maxZ);
+            case SOUTH -> new AABB(box.minX, box.minY, box.minZ - probe, box.maxX, box.maxY, box.minZ + 1.0e-4);
+            case NORTH -> new AABB(box.minX, box.minY, box.maxZ - 1.0e-4, box.maxX, box.maxY, box.maxZ + probe);
+        };
+        int x0 = net.minecraft.util.Mth.floor(feet.minX), x1 = net.minecraft.util.Mth.floor(feet.maxX);
+        int y0 = net.minecraft.util.Mth.floor(feet.minY), y1 = net.minecraft.util.Mth.floor(feet.maxY);
+        int z0 = net.minecraft.util.Mth.floor(feet.minZ), z1 = net.minecraft.util.Mth.floor(feet.maxZ);
+        if ((long) (x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 64) return rays;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                // never a chunk that may still be generating: the one the feet stand in is loaded, or nothing is read
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null) continue;
+                for (int y = y0; y <= y1; y++) {
+                    BlockState state = chunk.getBlockState(at.set(x, y, z));
+                    Rule rule = ruleFor(state);
+                    if (rule == null || rule.passable()) continue;
+                    Direction d = rule.tip(state);
+                    if (d == null) continue;
+                    Vec3 tip = new Vec3(d.getStepX(), d.getStepY(), d.getStepZ());
+                    if (frame.vertical(tip) <= VERTICAL_COS) continue;
+                    VoxelShape shape = state.getCollisionShape(level, at, CollisionContext.of(entity));
+                    if (shape.isEmpty()) continue;
+                    if (!Shapes.joinIsNotEmpty(shape.move(x, y, z), Shapes.create(feet), BooleanOp.AND)) continue;
+                    BlockPos pos = at.immutable();
+                    Vec3 point = feet.getCenter();
+                    List<BlockState> states = new ArrayList<>(rays.blockStates.size() + 1);
+                    List<BlockPos> positions = new ArrayList<>(rays.impactedPositions.size() + 1);
+                    List<BlockHitResult> hits = new ArrayList<>(rays.impactedHits.size() + 1);
+                    states.add(state);
+                    positions.add(pos);
+                    hits.add(new BlockHitResult(point, d, pos, false));
+                    states.addAll(rays.blockStates);
+                    positions.addAll(rays.impactedPositions);
+                    hits.addAll(rays.impactedHits);
+                    Collision.CollisionType type = rays.collisionType == Collision.CollisionType.NONE
+                            || rays.collisionType == Collision.CollisionType.WATER ? Collision.CollisionType.SOLID : rays.collisionType;
+                    return new Collision(type, states, positions, hits);
+                }
+            }
+        }
+        return rays;
     }
 
     /** The first struck pointed block of {@code collision} (whatever side was met), or null. */
@@ -347,7 +495,10 @@ public final class PointedBlocks {
             tip = new Vec3(v.x, v.y, v.z);
         }
         if (tip.dot(normal) < AIM_COS) return 0.0;
-        return damage(rule, speed, Math.abs(frame.vertical(tip)) > 0.7, weightless, 0.0);
+        // a body that came down on a ship's point standing up along its up: a landing, as on a world block
+        boolean landing = !weightless && frame.vertical(tip) > VERTICAL_COS;
+        double jump = landing && body instanceof LivingEntity living ? VanillaFall.jumpBoostBonus(living) : 0.0;
+        return damage(rule, speed, Math.abs(frame.vertical(tip)) > VERTICAL_COS, weightless, jump, landing);
     }
 
     // ------------------------------------------------------------------

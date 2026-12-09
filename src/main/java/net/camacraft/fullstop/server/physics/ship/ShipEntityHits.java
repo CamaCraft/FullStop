@@ -161,8 +161,12 @@ public final class ShipEntityHits {
         if (contact == null || contact.approach() < MIN_APPROACH) return Outcome.PASS;
         ShipRef ship = contact.ship();
         BlockState hull = level.getBlockState(contact.pos());
-        // springy and sticky hulls keep FullStop's bounce handling (and the plain landing push)
+        // springy and sticky hulls keep FullStop's bounce handling (and the plain landing push), and so does a landing on
+        // a cushion (Vanilla Backport's entity, kept in the ship's shipyard) lying on the deck block: the rays took it for
+        // a bed and it bounced, but its plank was billed as a hard deck under it
         if (hull.isStickyBlock() || net.camacraft.fullstop.common.physics.rules.FullStopTags.landsAsBed(hull)) return Outcome.NONE;
+        if (ShipContactPhysics.fromBelow(contact.normal(), frame, cap.isWeightless())
+                && net.camacraft.fullstop.common.physics.rules.FullStopTags.springyEntityOn(level, contact.pos())) return Outcome.NONE;
         Collision struck = new Collision(Collision.CollisionType.SOLID, List.of(hull), List.of(contact.pos()),
                 List.of(new BlockHitResult(contact.point(), Direction.UP, contact.pos(), false)));
 

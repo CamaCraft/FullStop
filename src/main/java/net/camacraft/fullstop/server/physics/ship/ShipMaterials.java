@@ -142,7 +142,7 @@ public final class ShipMaterials {
      * to a hull, whatever their toughness.
      */
     public static boolean sweepable(BlockState state) {
-        if (!state.is(FullStopTags.SHIP_SWEEPABLE) || !state.getFluidState().isEmpty()) return false;
+        if (!state.is(FullStopTags.SHIP_SWEEPABLE) || !holdsNoLooseWater(state)) return false;
         return SERVER.sweepPlacedLeaves.get() || !state.hasProperty(LeavesBlock.PERSISTENT)
                 || !state.getValue(LeavesBlock.PERSISTENT);
     }
@@ -152,7 +152,17 @@ public final class ShipMaterials {
      * block entity (the placed-leaves rule is {@link #sweepableAt}'s).
      */
     public static boolean sweepCandidate(BlockState state) {
-        return state.is(FullStopTags.SHIP_SWEEPABLE) && state.getFluidState().isEmpty() && !state.hasBlockEntity();
+        return state.is(FullStopTags.SHIP_SWEEPABLE) && holdsNoLooseWater(state) && !state.hasBlockEntity();
+    }
+
+    /**
+     * Whether breaking the block lets no water loose: it holds no liquid, or the liquid is its own and stays where it was.
+     * Seagrass and tall seagrass always stand in a water source, which breaking them leaves in their place, as it does
+     * for a player. A block that can be waterlogged (leaves, dripleaf, roots in water) only when it is dry.
+     */
+    private static boolean holdsNoLooseWater(BlockState state) {
+        return state.getFluidState().isEmpty()
+                || !state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED);
     }
 
     /**
