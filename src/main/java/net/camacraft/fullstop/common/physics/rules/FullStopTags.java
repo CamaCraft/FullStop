@@ -200,6 +200,12 @@ public final class FullStopTags {
     /** Entities a moving Valkyrien Skies ship never hits (no push, no damage). Empty by default. */
     public static final TagKey<EntityType<?>> SHIP_IMMUNE = entityTag("ship_immune");
 
+    /**
+     * Entities that take no landing damage, as vanilla's cat and ocelot (their {@code causeFallDamage} answers false):
+     * every feline of the pack's mods too (Alex's Mobs' snow leopard and tiger), listed as optional entries.
+     */
+    public static final TagKey<EntityType<?>> FALL_DAMAGE_IMMUNE = entityTag("fall_damage_immune");
+
     // ---- cached tag answers (2026-10-23) --------------------------------------------------------------------------
     //
     // A tag test hashes the TagKey (a record: its hash is worked out again on every call) into the holder's tag set.

@@ -9,6 +9,7 @@
     "PlayerTurnHook",
     "LocalPlayerPushOutMixin",
     "ClientTeleportMixin",
+    "GameRendererFlybyMixin",
     "LightTextureAccessor"
   ],
   "injectors": {

@@ -61,6 +61,8 @@ public class FullStopCapability {
     // How many ticks' worth of movement this body made in this server tick (Camafy's TickStretch: a lag-smoothing
     // mod moves bodies further per tick; 1 otherwise): its own motion is divided by it, set by tickVelocity.
     private double motionStretch = 1.0;
+    // A grown body's motion scale (Pehkui; 1 otherwise): its measured speeds are divided by it, set by tickVelocity.
+    private double sizeMotion = 1.0;
     // World-space motion (m/s) a physics mod (Valkyrien Skies) imposed on the
     // entity this tick; removed from the measured velocity so ship rides don't
     // read as the entity's own kinetic energy. ZERO in a plain world.
@@ -889,6 +891,7 @@ public class FullStopCapability {
                               boolean horizontalHit, boolean verticalHit, boolean onGround,
                               @Nullable Vec3 clientCarryMps, @Nullable Vec3 clientShoveMps) {
         motionStretch = stretchOf(entity);
+        sizeMotion = giantFactor(entity);
         if (firstTick) {
             currentPosition = position;
             previousPosition = currentPosition.subtract(entity.getDeltaMovement());
@@ -969,7 +972,7 @@ public class FullStopCapability {
         // slowness factor's worth of ticks in one server tick (its velocity stays the real one), and every impact was
         // billed that much faster (a pig's 10-block landing under 100 ms ticks: 9.1 against 6.23 at the game's pace).
         // A ship's carry and shove are the ship's, never stretched.
-        if (motionStretch != 1.0) actualVelocity = actualVelocity.scale(1.0 / motionStretch);
+        if (motionStretch != 1.0 || sizeMotion != 1.0) actualVelocity = actualVelocity.scale(1.0 / (motionStretch * sizeMotion));
         // A rider in one of a ship's seats moves only with its seat: VS puts it where the seat is every tick, so
         // all of its motion is the ship's. On a rotor that seat swings round at up to hundreds of m/s, and VS's
         // uneven physics steps made it read as a rider flying past the speed of sound and stopping dead, over and
@@ -1112,7 +1115,7 @@ public class FullStopCapability {
         // Same frame-motion correction as tickVelocity: the stopping force must be
         // measured relative to the ship the entity rides, not the world.
         Vec3 actualVelocity = currentPosition.subtract(previousPosition).scale(20).subtract(frameMotionMps).subtract(pushMps);
-        if (motionStretch != 1.0) actualVelocity = actualVelocity.scale(1.0 / motionStretch);
+        if (motionStretch != 1.0 || sizeMotion != 1.0) actualVelocity = actualVelocity.scale(1.0 / (motionStretch * sizeMotion));
 
         // WORLD-axis components first: block faces are world-aligned whatever
         // frame the entity is in, so the flush-stop evidence (speed lost on a
@@ -1184,6 +1187,18 @@ public class FullStopCapability {
         acceleration = velocityMps.subtract(prevVelocityMps);
         // a stretched tick is that many ticks of real time: the change it brought is felt over all of them
         if (motionStretch != 1.0) acceleration = acceleration.scale(1.0 / motionStretch);
+    }
+
+    /** How much further than its own velocity a body grown by a size mod moves (1 otherwise). */
+    public static double giantFactor(Entity entity) {
+        // A body a size mod grew (Pehkui motion scale above 1) moves that many times further per unit of its own
+        // deltaMovement: walking, jumping and falling all read that much faster in the world, and its collisions and
+        // g-forces were judged at that speed (a giant lost consciousness jumping and was thrown by every hill).
+        // Its own speeds are measured at its own size, as motionStretch does for a stretched tick. A shrunk body stays
+        // at its real, slower speed (VS Genesis's 1/16).
+        if (!net.camacraft.camafy.compat.scale.EntityScale.motionScaled()) return 1.0;
+        double m = net.camacraft.camafy.compat.scale.EntityScale.motion(entity);
+        return m > 1.0 && m < 4096.0 ? m : 1.0;
     }
 
     /**

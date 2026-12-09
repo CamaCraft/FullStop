@@ -2394,6 +2394,12 @@ public class FullStopConfig {
         public final ForgeConfigSpec.BooleanValue blackoutOnlyWithoutAir;
         public final ForgeConfigSpec.BooleanValue machCones;
         public final ForgeConfigSpec.DoubleValue machConeOpacity;
+        public final ForgeConfigSpec.BooleanValue flybyTilt;
+        public final ForgeConfigSpec.DoubleValue flybyMinSpeed;
+        public final ForgeConfigSpec.DoubleValue flybyMaxMiss;
+        public final ForgeConfigSpec.DoubleValue flybyStrength;
+        public final ForgeConfigSpec.DoubleValue flybyMaxStrength;
+        public final ForgeConfigSpec.DoubleValue flybyCooldownSeconds;
 
         protected ClientConfigValues(ForgeConfigSpec.Builder builder) {
             builder.push("Client settings");
@@ -2439,6 +2445,45 @@ public class FullStopConfig {
                     .translation("config.fullstop.client.machConeOpacity")
                     .comment("Default: 0.6")
                     .defineInRange("machConeOpacity", 0.6, 0.0, 1.0);
+
+            this.flybyTilt = builder
+                    .comment("When true, an entity or a ship that flies past you very fast tilts the camera a little toward the side it",
+                            "passed on, with the curve of the tilt a hit gives (vanilla's hurt tilt) and scaled by the game's Damage Tilt",
+                            "accessibility option. Off while riding it, in a menu or in spectator mode.")
+                    .translation("config.fullstop.client.flybyTilt")
+                    .comment("Default: true")
+                    .define("flybyTilt", true);
+
+            this.flybyMinSpeed = builder
+                    .comment("Speed relative to you, in blocks per second, from which a pass tilts the camera.")
+                    .translation("config.fullstop.client.flybyMinSpeed")
+                    .comment("Default: 20")
+                    .defineInRange("flybyMinSpeed", 20.0, 1.0, 1000.0);
+
+            this.flybyMaxMiss = builder
+                    .comment("How far in blocks something may pass from you (beyond its own size) and still tilt the camera.")
+                    .translation("config.fullstop.client.flybyMaxMiss")
+                    .comment("Default: 5")
+                    .defineInRange("flybyMaxMiss", 5.0, 0.5, 64.0);
+
+            this.flybyStrength = builder
+                    .comment("The tilt of a pass as a share of the tilt a hit gives (14 degrees at full Damage Tilt), for an object of",
+                            "average size passing at the minimum speed; bigger, faster and closer objects tilt more.")
+                    .translation("config.fullstop.client.flybyStrength")
+                    .comment("Default: 0.33")
+                    .defineInRange("flybyStrength", 0.33, 0.0, 2.0);
+
+            this.flybyMaxStrength = builder
+                    .comment("The most a pass tilts, as a share of the tilt a hit gives.")
+                    .translation("config.fullstop.client.flybyMaxStrength")
+                    .comment("Default: 0.7")
+                    .defineInRange("flybyMaxStrength", 0.7, 0.0, 2.0);
+
+            this.flybyCooldownSeconds = builder
+                    .comment("Seconds before the same object can tilt the camera again.")
+                    .translation("config.fullstop.client.flybyCooldownSeconds")
+                    .comment("Default: 4")
+                    .defineInRange("flybyCooldownSeconds", 4.0, 0.0, 120.0);
 
             // The g-force thresholds used to live here. They gate a gameplay
             // mechanic (blackouts, nausea, the potions that shift them), so a

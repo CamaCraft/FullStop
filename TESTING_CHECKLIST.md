@@ -216,8 +216,10 @@ Useful setup commands:
 ## 4. Dripstone `[FIX]`
 
 - [ ] **Walk toward/beside a stalagmite column at ground level.** *Expect:* ZERO damage from proximity — walking near dripstone hurt you before.
-- [ ] **Fall onto an upward stalagmite (3+ blocks).** *Expect:* amplified damage vs plain ground (multiplier applies).
-- [ ] **Sprint/ram into a dripstone spike sideways.** *Expect:* small damage (2.0) on actual contact only.
+- [ ] **Fall onto an upward stalagmite (3+ blocks).** *Expect:* amplified damage vs plain ground (`dripstoneDamageMultiplier` applies); a 4-block fall onto a tip about 5, onto stone about 1.
+- [ ] **Hop onto a stalagmite's tip from the floor beside it; jump while standing on one.** *Expect:* half a heart (1.0) each landing, the stalagmite death message if it kills.
+- [ ] **Walk, sprint and sprint-jump into a dripstone spike's side.** *Expect:* no damage, and the stalagmite stays put (its side is a plain block).
+- [ ] **Jump up into a hanging stalactite's tip.** *Expect:* no damage and no concussion, as in vanilla.
 - [ ] **Hit a hanging stalactite sideways at speed.** *Expect:* it snaps off and falls as the vanilla falling spike (hurts whatever it lands on).
 - [ ] **In creative: fly into stalactites.** *Expect:* nothing snaps, nothing takes damage `[FIX]`.
 
@@ -591,7 +593,7 @@ Needs Camafy 0.1.7. Nothing here may change under normal gravity: if in doubt, r
 - [ ] **A heavy mob or a player with a full inventory floating on a small ship in space.** *Expect:* the ship does not sink or tip under it (no weight in zero gravity).
 - [ ] **Let a moving ship's hull rise into a floating mob or player from below.** *Expect:* it is hit and knocked away like from any side (a small bounce), not scooped up as a "landing"; no lift beyond the hull's own push.
 - [ ] **Fly around in space (jetpack, elytra, a ship seat) with hard turns.** *Expect:* g-force effects from your acceleration alone; floating still, none. Seated on a ship in space: the same.
-- [ ] **Break the block under a slime or honey block in space; knock a dripstone spike sideways.** *Expect:* the slime/honey stays floating in place; the spike breaks off as an item instead of falling.
+- [ ] **Break the block under a slime or honey block in space; knock a hanging stalactite sideways.** *Expect:* the slime/honey stays floating in place; the stalactite breaks off as an item instead of falling.
 - [ ] **A loaded ride stack (cow on cow) in water in an orbit/space.** *Expect:* no forced sinking, no crush damage.
 
 ## 35. Low gravity: Ad Astra's Moon (and other planets) `[FIX]`
@@ -769,3 +771,9 @@ Needs Flow Fun. Optional: F3+V shows a red ray on the oobleck's surface as you f
 
 ## 49. Jumping on a moving ship (2026-10-12) `[VS]` `[FIX]`
 - [ ] **Stand on a slanted ship that moves slowly (a few m/s) and hold the jump key for ten seconds; then do the same on a flat moving ship and on a slanted ship at rest.** *Expect:* you keep landing about where you took off on the deck (a few tenths of a block of wander at most) and never walk off the edge or down the slope; at rest you don't move at all. Ship Riders `relandingTakesDeckMotionOut` off: on the moving ships you creep forward with every landing.
+
+## 50. Cushions on ship decks, giants, cats, fly-bys (2.0.13 to 2.0.15) `[FIX]` `[NEW]`
+- [ ] **Drop 6 blocks onto a Vanilla Backport cushion on a ship's deck, then onto the bare plank beside it.** *Expect:* the cushion bounces you without damage, as on the ground; the plank hurts as before.
+- [ ] **With Pehkui, `/scale set pehkui:base 10` on yourself; walk over rough ground, jump, fall a few blocks.** *Expect:* no impact damage from walking or jumping, no blackout from a fall; landings cost about what they cost at normal size. `/scale set pehkui:base 0.25`: a shrunk body still moves and lands at its own, slower speed.
+- [ ] **Push a cat, an ocelot and (with Alex's Mobs) a snow leopard off a 10-block ledge.** *Expect:* no landing damage; a pig dropped beside them is hurt. A type added to `fullstop:fall_damage_immune` in a data pack is spared too.
+- [ ] **Stand still and let an arrow, a fast minecart or a ship fly past within a few blocks at 20+ blocks a second (client `flybyTilt` on).** *Expect:* the view rolls a little toward the side it passed, once, like a light hit; bigger, faster and closer objects tilt more. Nothing while riding the thing, in a menu or in spectator; Damage Tilt at 0% in Accessibility: no tilt; `flybyTilt = false`: no tilt.

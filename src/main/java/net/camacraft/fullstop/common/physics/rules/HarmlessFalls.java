@@ -77,6 +77,7 @@ public final class HarmlessFalls {
      */
     public static boolean spared(Entity entity) {
         if (!FullStopConfig.SERVER_SPEC.isLoaded()) return false;
+        if (entity.getType().is(FullStopTags.FALL_DAMAGE_IMMUNE)) return true;
         if (entity instanceof Player && inLimbo(entity) && FullStopConfig.SERVER.limboLandingsHarmless.get()) return true;
         return entity instanceof LivingEntity && FullStopConfig.SERVER.fallCushionsHonoured.get() && cushioned(entity);
     }

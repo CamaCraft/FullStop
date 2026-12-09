@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:cat",
+    "minecraft:ocelot",
+    { "id": "alexsmobs:snow_leopard", "required": false },
+    { "id": "alexsmobs:tiger", "required": false }
+  ]
+}
