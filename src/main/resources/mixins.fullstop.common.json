@@ -6,6 +6,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "EntityCapabilityCacheMixin",
+    "OpacPlayerConfigOptionsMixin",
     "EntityPoseFlipsMixin",
     "EntityStuckInBlockMixin",
     "EntityFallCushionMixin",
@@ -41,6 +42,7 @@
     "LivingEntitySlimeFlightMixin",
     "LivingEntityGlideMixin",
     "EntityMovementBlockInvoker",
+    "EntityPassengerInvoker",
     "CombatTrackerImpactSpeedMixin",
     "ItemEntityGlassMixin",
     "StonecutterSawMixin"

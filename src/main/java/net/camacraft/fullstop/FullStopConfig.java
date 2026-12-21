@@ -67,6 +67,8 @@ public class FullStopConfig {
         public final ForgeConfigSpec.BooleanValue scaledKnockback;
         public final ForgeConfigSpec.BooleanValue kineticBlockBreaking;
         public final ForgeConfigSpec.BooleanValue impactDropsFollowTools;
+        public final ForgeConfigSpec.BooleanValue ownClaimImpactsSpared;
+        public final ForgeConfigSpec.BooleanValue bossesKeepTheirArenas;
         public final ForgeConfigSpec.BooleanValue kineticDoorOpening;
         public final ForgeConfigSpec.BooleanValue kineticButtonPressing;
         public final ForgeConfigSpec.BooleanValue kineticNoteBlocks;
@@ -111,6 +113,7 @@ public class FullStopConfig {
         public final ForgeConfigSpec.DoubleValue spinNauseaTurns;
         public final ForgeConfigSpec.DoubleValue minimumFallDistance;
         public final ForgeConfigSpec.BooleanValue fallCushionsHonoured;
+        public final ForgeConfigSpec.BooleanValue vanillaFallImmunityHonoured;
         public final ForgeConfigSpec.BooleanValue stretchedTicksFollowed;
         public final ForgeConfigSpec.BooleanValue enablePressureSimulation;
         public final ForgeConfigSpec.BooleanValue altitudePressureAffectsMobs;
@@ -119,7 +122,9 @@ public class FullStopConfig {
         public final ForgeConfigSpec.DoubleValue highAltitudeAirLossRate;
         public final ForgeConfigSpec.BooleanValue vacuumSuffocation;
         public final ForgeConfigSpec.BooleanValue vacuumAffectsMobs;
+        public final ForgeConfigSpec.BooleanValue airlessLifeSpared;
         public final ForgeConfigSpec.BooleanValue vacuumFreezing;
+        public final ForgeConfigSpec.BooleanValue spaceSuitsGiveAir;
         public final ForgeConfigSpec.IntValue deepWaterStartLevel;
         public final ForgeConfigSpec.DoubleValue deepWaterAirLossMultiplier;
         public final ForgeConfigSpec.IntValue pressureDamageStartDepth;
@@ -264,6 +269,9 @@ public class FullStopConfig {
         public final ForgeConfigSpec.BooleanValue entityRidingMobRiders;
         public final ForgeConfigSpec.BooleanValue entityRidingMountPanic;
         public final ForgeConfigSpec.IntValue entityRidingDismountCooldownTicks;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> entityRidingBlacklist;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> entityRidingAllowed;
+        public final ForgeConfigSpec.ConfigValue<List<? extends String>> entityRidingRulesOff;
 
         // Projectile Collisions (ProjectileCollisions)
         public final ForgeConfigSpec.BooleanValue enableProjectileCollisions;
@@ -298,6 +306,10 @@ public class FullStopConfig {
         public final ForgeConfigSpec.DoubleValue acrobatRollDamage;
         // Stomp (server/physics/damage/Stomp)
         public final ForgeConfigSpec.DoubleValue stompShare;
+        // Kinetic Protection (server/physics/damage/KineticProtection, common/compat/trials/TrialsMace)
+        public final ForgeConfigSpec.BooleanValue kineticProtectionAttackSpeed;
+        public final ForgeConfigSpec.DoubleValue kineticProtectionMaceSmash;
+        public final ForgeConfigSpec.BooleanValue maceSmashSparesTheFall;
         public final ForgeConfigSpec.BooleanValue contraptionRidersTurn;
         // Create: spinning gears and water wheels (compat/create/kinetic)
         public final ForgeConfigSpec.BooleanValue gearHazards;
@@ -349,8 +361,8 @@ public class FullStopConfig {
                             "the backported spears and maces), another mod's guns (velocityBonusExemptClasses: Vic's Point Blank),",
                             "damage types in #fullstop:no_velocity_bonus (explosions: Point Blank's grenades and rockets, TNT,",
                             "creepers; a blast doesn't hit harder because its victim ran into it), and hits landed beyond the attacker's reach (any mod's",
-                            "hitscan gun: the shooter's running doesn't make a bullet hit harder). FullStop's armor layers still apply",
-                            "to them. Off: every hit with a direct attacker is scaled by the approach speed, as before these rules.")
+                            "hitscan gun: the shooter's running doesn't make a bullet hit harder). Kinetic Dampening and Reflective still apply",
+                            "to them (Kinetic Protection has no speed part of theirs to soften). Off: every hit with a direct attacker is scaled by the approach speed, as before these rules.")
                     .translation(key("velocityBonusExemptions"))
                     .comment("Default: true")
                     .define("velocityBonusExemptions", true);
@@ -625,6 +637,16 @@ public class FullStopConfig {
                     .comment("Default: true")
                     .define("fallCushionsHonoured", true);
 
+            this.vanillaFallImmunityHonoured = builder
+                    .comment("A body whose type is in the entity tag minecraft:fall_damage_immune (vanilla's own list: the bat, the bee, the",
+                            "blaze, the chicken, the iron golem and the rest; mods add theirs, as Spelunkery's dust bunny, Cataclysm's",
+                            "bosses, the Aether's moas and Twilight Forest's ravens) lands without landing damage, as vanilla's fall damage",
+                            "spares it. Side and ceiling impacts still hurt it (fullstop:kinetic_immune spares those as well). Off: only",
+                            "fullstop:fall_damage_immune spares a landing.")
+                    .translation(key("vanillaFallImmunityHonoured"))
+                    .comment("Default: true")
+                    .define("vanillaFallImmunityHonoured", true);
+
             this.concussions = builder
                     .comment("A head-first impact that hurts (a ceiling flown or bounced into, a launch into a roof) concusses the body:",
                             "the Concussed effect (nausea while it lasts, blind for a moment at the blow, and g-forces felt as under",
@@ -762,6 +784,29 @@ public class FullStopConfig {
                     .translation(key("impactDropsFollowTools"))
                     .comment("Default: true")
                     .define("impactDropsFollowTools", true);
+
+            this.ownClaimImpactsSpared = builder
+                    .comment("With Open Parties and Claims: a player's own impacts (their body's crashes and landings, what they steer, what",
+                            "they throw) break and crack no blocks in a claim of theirs or of their party, a block at a time by where it",
+                            "stands (a ship's block by where the ship is). The impact still hurts them as against any wall. Each claim",
+                            "owner can switch it off for their claims with the player config option claims.protection.ownImpacts (on by",
+                            "default; a server makes it player-configurable in openpartiesandclaims-server.toml). Impacts by others and",
+                            "by mobs are judged by the claim's protection as before. Off: the rule is gone everywhere.")
+                    .translation(key("ownClaimImpactsSpared"))
+                    .comment("Default: true")
+                    .define("ownClaimImpactsSpared", true);
+
+            this.bossesKeepTheirArenas = builder
+                    .comment("A boss's own leaps, lunges and slams break, crack and crater no block and never hurt it: its mod wrote",
+                            "them for an arena that stays whole (Iron's Spells 'n Spellbooks' Tyros came down through the floor of its",
+                            "citadel and dug itself in), and a boss never passes into loose blocks (sand, snow) at speed. A boss is an",
+                            "entity of the tag fullstop:arena_bosses (which takes in",
+                            "forge:bosses and c:bosses, where mods list theirs) or one whose own class or package is named for a boss.",
+                            "A player or mob a boss throws breaks blocks as before, and so does a boss a player rides. Off: bosses are",
+                            "bodies like any other.")
+                    .translation(key("bossesKeepTheirArenas"))
+                    .comment("Default: true")
+                    .define("bossesKeepTheirArenas", true);
 
             this.crackHealSeconds = builder
                     .comment("Seconds after the last hit before accumulated impact cracks (fullstop:crackable blocks, the ice family) heal and their overlay fades.",
@@ -943,12 +988,32 @@ public class FullStopConfig {
                     .translation(key("vacuumAffectsMobs"))
                     .define("vacuumAffectsMobs", true);
 
+            this.airlessLifeSpared = builder
+                    .comment("What belongs where there is nothing to breathe is left alone by the vacuum and its cold: entity types of",
+                            "the tag fullstop:needs_no_air (golems, armor stands, summoned weapons and spirits), types Ad Astra lists as",
+                            "living there (its tags lives_without_oxygen, can_survive_in_space and can_survive_extreme_cold: the star",
+                            "crawler, the lunarians), and every mob the airless place spawned itself (natural spawns, generated land,",
+                            "structures, spawners; marked for good as it spawns). A mob brought there, hatched from a spawn egg or bred",
+                            "there still suffocates and freezes. Off: only the undead and water breathers are spared, as before 2.0.21.")
+                    .translation(key("airlessLifeSpared"))
+                    .comment("Default: true")
+                    .define("airlessLifeSpared", true);
+
             this.vacuumFreezing = builder
                     .comment("Where there is nothing to breathe, living things freeze as in powder snow (the frost creeps in over seven",
                             "seconds, then vanilla's freezing hurts) unless sealed in a whole space suit; leather armour helps as it does",
                             "against powder snow.")
                     .translation(key("vacuumFreezing"))
                     .define("vacuumFreezing", true);
+
+            this.spaceSuitsGiveAir = builder
+                    .comment("A whole space suit (#camafy:space_suits) is a supply of air: its wearer loses no air to thin air, to a",
+                            "vacuum or to deep water, and doesn't drown (with Camafy's patch space_suit_air). An Ad Astra suit gives air",
+                            "while its tank holds oxygen and draws on the tank as Ad Astra does; a suit without a tank (VS Genesis') always",
+                            "does. The pressure of deep water still hurts a suited body. Off: only a vacuum is kept out, by any whole",
+                            "suit, as before 2.0.19.")
+                    .translation(key("spaceSuitsGiveAir"))
+                    .define("spaceSuitsGiveAir", true);
 
             this.deepWaterStartDepth = builder
                     .comment("Blocks of water over a body's eyes from which it loses air faster. The depth is measured to the surface",
@@ -1923,6 +1988,40 @@ public class FullStopConfig {
                     .comment("Default: 40")
                     .defineInRange("entityRidingDismountCooldownTicks", 40, 0, 1200);
 
+            this.entityRidingBlacklist = builder
+                    .comment("Entities a landing never rides, besides the tag #fullstop:riding_blacklist and the general rules below:",
+                            "entity ids (\"minecraft:cow\"), ids with * wildcards (\"alexsmobs:*\", \"*:*_golem\"), tags (\"#forge:bosses\")",
+                            "or a regular expression between slashes. A listed entity is simply not mounted: a landing on it is what it",
+                            "would be with Entity Riding off. This list wins over everything else.")
+                    .translation(key("entityRidingBlacklist"))
+                    .comment("Default: []")
+                    .defineListAllowEmpty("entityRidingBlacklist", List.of(), o -> o instanceof String);
+
+            this.entityRidingAllowed = builder
+                    .comment("Entities a landing rides although the tag #fullstop:riding_blacklist or a general rule says no (the same",
+                            "kinds of entry as entityRidingBlacklist; the tag #fullstop:riding_allowed does the same from a data pack,",
+                            "against the general rules only). The rules of the landing itself still hold: the speed, the weight, crouching.")
+                    .translation(key("entityRidingAllowed"))
+                    .comment("Default: []")
+                    .defineListAllowEmpty("entityRidingAllowed", List.of(), o -> o instanceof String);
+
+            this.entityRidingRulesOff = builder
+                    .comment("General rules to switch off, by name. Each keeps a kind of entity from being ridden by a landing:",
+                            "  summons    - magic summons (a class or interface named ...Summon..., as Iron's Spells' swords and undead)",
+                            "  own_pets   - what the rider owns or has tamed (mounted its own way, if it has one)",
+                            "  npcs       - Camafy NPCs' characters, combat-log bodies and anything else shown as a player",
+                            "  traders    - villagers, wandering traders and other mods' merchants",
+                            "  bosses     - bosses (a class named ...Boss..., besides #forge:bosses in the tag)",
+                            "  teleporters - endermen of every mod",
+                            "  solid      - mobs that are solid to stand on (a shulker)",
+                            "  invisible  - what can't be seen",
+                            "  smaller    - a mount smaller than its rider by hitbox (a dog, a raccoon, a calf)",
+                            "  no_passengers - what refuses passengers itself (its own canAddPassenger)",
+                            "Horses and other saddled steeds are never held back by summons, own_pets or smaller.")
+                    .translation(key("entityRidingRulesOff"))
+                    .comment("Default: []")
+                    .defineListAllowEmpty("entityRidingRulesOff", List.of(), o -> o instanceof String);
+
             builder.pop();
             builder.comment("Projectiles that meet in the air. Vanilla lets projectiles fly through each other (a projectile's own",
                             "hit test only looks for mobs and the few 'pickable' projectiles: fireballs and shulker bullets).")
@@ -2379,6 +2478,34 @@ public class FullStopConfig {
                     .translation(key("stompShare"))
                     .comment("Default: 0.2")
                     .defineInRange("stompShare", 0.2, 0.0, 0.33);
+            this.kineticProtectionAttackSpeed = builder
+                    .comment("Kinetic Protection (armour, I to IV) takes its share of the extra damage an attack gets from the attacker's speed",
+                            "toward the wearer (the part over the weapon's own damage; never the weapon's own damage): 4 percent a level,",
+                            "the levels of every enchanted piece added up, the helmet for an attacker coming down onto the wearer, the",
+                            "boots for one rising into it, all four pieces for one from the side; 80 percent at the most. Off: Kinetic",
+                            "Protection leaves attacks alone (it still softens Full Stop's own impacts).")
+                    .translation(key("kineticProtectionAttackSpeed"))
+                    .comment("Default: true")
+                    .define("kineticProtectionAttackSpeed", true);
+            this.kineticProtectionMaceSmash = builder
+                    .comment("Kinetic Protection's share a level of a mace smash's fall bonus (Trials Chambers' mace: the extra damage it",
+                            "deals for the height fallen, Density's included; not the mace's own damage). A smash is a blow from above,",
+                            "so the helmet must carry the enchantment; the levels of every enchanted piece add up, 80 percent at the",
+                            "most. 0.08 (twice the 0.04 of its other hits): 32 percent with a helmet IV alone, 64 with a full set II,",
+                            "80 with a full set III or IV. 0: Kinetic Protection leaves the smash alone.")
+                    .translation(key("kineticProtectionMaceSmash"))
+                    .comment("Default: 0.08")
+                    .defineInRange("kineticProtectionMaceSmash", 0.08, 0.0, 0.25);
+            this.maceSmashSparesTheFall = builder
+                    .comment("A mace smash that lands takes the smasher's fall, as in vanilla 1.21 (Trials Chambers' mace: a critical hit",
+                            "after a fall of more than a block that deals its damage to a living target, not in elytra flight): the",
+                            "smasher stops falling where the blow landed and only the drop from there to the ground is a fall. A miss,",
+                            "a hit that is no smash, any other weapon and the next fall are billed as ever, and a Wind Burst bounce is",
+                            "a fall of its own from its top. Off: the smasher's landing is billed by its speed as any other (as before",
+                            "2.0.17: a 10-block smash cost its smasher the 10-block fall).")
+                    .translation(key("maceSmashSparesTheFall"))
+                    .comment("Default: true")
+                    .define("maceSmashSparesTheFall", true);
             builder.pop();
         }
 
@@ -2400,6 +2527,7 @@ public class FullStopConfig {
         public final ForgeConfigSpec.DoubleValue flybyStrength;
         public final ForgeConfigSpec.DoubleValue flybyMaxStrength;
         public final ForgeConfigSpec.DoubleValue flybyCooldownSeconds;
+        public final ForgeConfigSpec.BooleanValue voiceChatMuffle;
 
         protected ClientConfigValues(ForgeConfigSpec.Builder builder) {
             builder.push("Client settings");
@@ -2484,6 +2612,14 @@ public class FullStopConfig {
                     .translation("config.fullstop.client.flybyCooldownSeconds")
                     .comment("Default: 4")
                     .defineInRange("flybyCooldownSeconds", 4.0, 0.0, 120.0);
+
+            this.voiceChatMuffle = builder
+                    .comment("When true, the muffle of a blackout (heavy g-force, a concussion, running out of air) is put on the voices",
+                            "you hear through Simple Voice Chat as well, the same low-pass and the same strength as on the game's sound.",
+                            "What you say is not changed. Does nothing without Simple Voice Chat.")
+                    .translation("config.fullstop.client.voiceChatMuffle")
+                    .comment("Default: true")
+                    .define("voiceChatMuffle", true);
 
             // The g-force thresholds used to live here. They gate a gameplay
             // mechanic (blackouts, nausea, the potions that shift them), so a

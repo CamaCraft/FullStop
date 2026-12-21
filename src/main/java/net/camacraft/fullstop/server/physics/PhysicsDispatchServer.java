@@ -427,6 +427,9 @@ public class PhysicsDispatchServer {
             if (spared) damage = 0;
         }
 
+        // a match that switches the body's own impact damage off (MatchSwitches.IMPACT_DAMAGE)
+        if (damage >= 1 && !net.camacraft.fullstop.common.physics.rules.MatchSwitches.damageAllowed(entity)) damage = 0;
+
         if (damage >= 1) {
             // Sound and sprain only when the applier actually hurt something —
             // it can bail on its cooldown or mitigate everything to zero, and a

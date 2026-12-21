@@ -33,6 +33,14 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * onto a rideable minecart (not a chest or hopper cart). A body seated on a ship is never a body to the collisions
  * at all. The server's {@code startRiding} sends the mount to the rider's client as any mount.
  *
+ * <p>Since 2.0.18 some things are never a mount ({@link RideBlacklist}: the tag {@code #fullstop:riding_blacklist}, the
+ * config lists {@code entityRidingBlacklist} and {@code entityRidingAllowed}, and general rules for summons, the
+ * rider's own pets, NPCs, traders, bosses, endermen, solid or invisible mobs, mounts smaller than their rider and what
+ * refuses passengers itself), and a mount
+ * takes a landing: the rider itself comes down at {@code entityRidingMinSpeed} or faster (a mob that jumps or flies up
+ * under a body standing still is none), with its feet on the upper half of what it lands on (a flyer hovering inside
+ * the rider's own body, or a low wide mob it stands in, is none). {@link BodyCollisions} checks the landing.
+ *
  * <p>Called from {@link BodyCollisions} once a tick, for the contact it found between the two bodies: this class
  * never looks for landings itself.
  */
@@ -94,6 +102,8 @@ public final class EntityRiding {
         if (rider.level().isClientSide()) return false;
         if (!rider.isAlive() || !vehicle.isAlive()) return false;
         if (!rideable(vehicle)) return false;
+        // what makes no sense as a mount: the lists and the general rules (a summoned sword, a trader, a boss, an NPC)
+        if (!RideBlacklist.allows(vehicle, rider)) return false;
         if (SERVER.entityRidingCrouchPrevents.get() && (rider.isCrouching() || rider.isShiftKeyDown())) return false;
         if (vehicle.isCrouching()) return false;
         if (rider instanceof Player player && (player.getAbilities().flying || player.isSpectator())) return false;

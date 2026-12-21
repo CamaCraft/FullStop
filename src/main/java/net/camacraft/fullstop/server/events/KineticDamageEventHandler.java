@@ -4,10 +4,12 @@ import net.camacraft.camafy.physics.PhysicsAspect;
 import net.camacraft.fullstop.common.capability.FullStopCapability;
 import net.camacraft.fullstop.common.physics.math.VelocityMath;
 import net.camacraft.fullstop.common.physics.rules.PhysicsClaims;
+import net.camacraft.fullstop.common.compat.trials.TrialsMace;
 import net.camacraft.fullstop.common.registry.ModAttributes;
 import net.camacraft.fullstop.common.registry.ModEnchantments;
 import net.camacraft.fullstop.common.util.EnchantmentUtils;
 import net.camacraft.fullstop.server.physics.damage.FullStopDamageSources;
+import net.camacraft.fullstop.server.physics.damage.KineticProtection;
 import net.camacraft.fullstop.server.physics.damage.VelocityBonusRules;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -42,6 +44,13 @@ import static net.camacraft.fullstop.common.capability.FullStopCapability.grabCa
  * FullStop's own collision damage ({@link FullStopDamageSources.KineticSource})
  * gets the mitigation layers but NOT the approach-velocity scaling — it is already
  * velocity-derived, so re-scaling would double-dip.
+ *
+ * Kinetic Protection takes its share of FullStop's own kinetic damage and, on an
+ * attack, only of the part the approach speed added (by the side the attacker came
+ * from), never of the weapon's own damage (2.0.16; before, it took a share of any
+ * blow while the wearer itself moved, and none of a charging attacker's speed).
+ * A mace smash's fall bonus is softened where the smash is priced, in
+ * {@link TrialsMace}.
  */
 @Mod.EventBusSubscriber
 public class KineticDamageEventHandler {
@@ -83,7 +92,8 @@ public class KineticDamageEventHandler {
 
         // Arrows outside wild mode keep their vanilla damage (no velocity
         // re-scaling) but still pass through the mitigation layers below — the
-        // old early return skipped dampening/protection/reflective entirely.
+        // old early return skipped dampening/reflective entirely (Kinetic
+        // Protection has no speed part of theirs to soften).
         boolean skipVelocityScaling = direct instanceof AbstractArrow && !SERVER.wildMode.get();
 
         // Nor is a hit re-scaled when either body's contacts belong to another
@@ -102,15 +112,25 @@ public class KineticDamageEventHandler {
             skipVelocityScaling = true;
         }
 
-        float newDamage = (fullstopKinetic || skipVelocityScaling) ? event.getAmount() : calcNewDamage(event);
+        float ownDamage = event.getAmount();
+        float newDamage = (fullstopKinetic || skipVelocityScaling) ? ownDamage : calcNewDamage(event);
+        // The part of an attack Full Stop added for the bodies' approach speed: Kinetic Protection's to soften, the
+        // weapon's own damage is not.
+        float speedPart = fullstopKinetic ? 0.0F : Math.max(0.0F, newDamage - ownDamage);
 
         // Apply Kinetic Dampening Attribute (leather armor grants it; see above)
         var dampeningAttr = event.getEntity().getAttribute(ModAttributes.KINETIC_DAMPENING.get());
         if (dampeningAttr != null && dampeningAttr.getValue() > 0) {
-            newDamage *= (float) (1.0 - dampeningAttr.getValue());
+            float kept = (float) (1.0 - dampeningAttr.getValue());
+            newDamage *= kept;
+            speedPart *= kept;
         }
 
-        newDamage = applyKineticProtection(event.getEntity(), event.getSource(), fullstopKinetic, newDamage);
+        if (fullstopKinetic) {
+            newDamage = applyKineticProtection(event.getEntity(), event.getSource(), true, newDamage);
+        } else if (speedPart > 0.0F && direct != null) {
+            newDamage -= speedPart * (float) KineticProtection.ofAttackSpeed(event.getEntity(), direct);
+        }
 
         // Reflective absorbs hits delivered BY another entity (velocity-transfer
         // collisions and attacks) — plain wall/ground impacts are not reflected.
@@ -119,32 +139,15 @@ public class KineticDamageEventHandler {
         }
 
         event.setAmount(newDamage);
+        // Trials Chambers' Breach works its damage out again from the amount its own hurt listener saw, which undid every
+        // layer above on a mace hit: it starts from Full Stop's amount now.
+        TrialsMace.afterFullStopLayers(event, newDamage);
     }
 
     private static float applyKineticProtection(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source,
                                                 boolean fullstopKinetic, float damage) {
-        int protectionLevel = 0;
-        boolean hasHelmet = false;
-        boolean hasChest = false;
-        boolean hasLegs = false;
-        boolean hasBoots = false;
-
-        for (ItemStack stack : entity.getArmorSlots()) {
-            int level = EnchantmentHelper.getItemEnchantmentLevel(ModEnchantments.KINETIC_PROTECTION.get(), stack);
-            if (level > 0) {
-                protectionLevel += level;
-                if (stack.getItem() instanceof ArmorItem armor) {
-                    switch (armor.getEquipmentSlot()) {
-                        case HEAD -> hasHelmet = true;
-                        case CHEST -> hasChest = true;
-                        case LEGS -> hasLegs = true;
-                        case FEET -> hasBoots = true;
-                    }
-                }
-            }
-        }
-
-        if (protectionLevel == 0) return damage;
+        KineticProtection.Worn worn = KineticProtection.worn(entity);
+        if (worn.levels() == 0) return damage;
 
         boolean mostlyDownward;
         boolean mostlyUpward;
@@ -175,22 +178,8 @@ public class KineticDamageEventHandler {
             mostlyHorizontal = cap.isMostlyHorizontal();
         }
 
-        double reduction = 0.0;
-        double reductionPerLevel = 0.04; // 4% per level
-
-        if (hasBoots && mostlyDownward) {
-            reduction += protectionLevel * reductionPerLevel;
-        }
-        if (hasHelmet && mostlyUpward) {
-            reduction += protectionLevel * reductionPerLevel;
-        }
-        if (hasHelmet && hasChest && hasLegs && hasBoots && mostlyHorizontal) {
-            reduction += protectionLevel * reductionPerLevel;
-        }
-
-        // Cap reduction at 80%
-        reduction = Math.min(reduction, 0.8);
-
+        // 4% a level, the levels of every piece summed, the slots by the side (KineticProtection), 80% at the most
+        double reduction = KineticProtection.share(worn, mostlyDownward, mostlyUpward, mostlyHorizontal, KineticProtection.PER_LEVEL);
         return damage * (float) (1.0 - reduction);
     }
 

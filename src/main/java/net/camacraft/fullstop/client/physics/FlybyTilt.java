@@ -7,10 +7,13 @@ import net.camacraft.camafy.compat.vs.Ships;
 import net.camacraft.fullstop.FullStop;
 import net.camacraft.fullstop.FullStopConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -19,6 +22,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,6 +34,21 @@ import java.util.Set;
  * with vanilla's hurt tilt ({@code GameRenderer.bobHurt}: roll {@code sin(t^4 pi)} over ten ticks about the
  * direction of the source, scaled by the Damage Tilt option). The pass is found on the tick the object's
  * position relative to the player turns from approaching to receding (its closest approach).
+ * <p>
+ * A pass is judged by how the object flies, never by how far its place changed: a pet teleporting to its owner, an
+ * enderman's or a chorus fruit's teleport, {@code /tp}, and the player's own teleport move a body without flying it,
+ * and the client glides the body to its new place over a few ticks (a mob in three, a minecart in five, a boat in
+ * ten), which looked like a flight at hundreds of blocks per second. A tick's change of place counts as flown when
+ * <ul>
+ *   <li>the object's own velocity accounts for it (the change lies along that velocity and is no longer than it, or,
+ *       for a client copy that stood still because the client does not tick what is out of view, no longer than the
+ *       ticks it stood); the pass is then judged by that velocity. A mob's velocity is always known to the client (the
+ *       server sends it), so for a mob nothing else counts; or</li>
+ *   <li>for anything else (a vehicle another player steers, another player, a body a mod moves), the object has not sped up
+ *       all at once for {@link #CALM_TICKS} ticks, longer than any of those glides (a glide starts with a step far
+ *       longer than the ones before it).</li>
+ * </ul>
+ * The first tick an object is seen (spawned, or come into tracking range) is never a flight.
  */
 @Mod.EventBusSubscriber(modid = FullStop.MODID, value = Dist.CLIENT)
 public final class FlybyTilt {
@@ -43,10 +62,80 @@ public final class FlybyTilt {
     private static final double SEARCH = 48.0;
     private static final long SHIP_KEY = 1L << 40;
 
-    /** Last tick's (relative position . relative velocity) of every object that qualified. */
-    private static final Map<Long, Double> PREV_DOT = new HashMap<>();
+    /** Ticks a body without a velocity of its own must have gone without a sudden speed-up before its pass counts:
+     * longer than the client's longest glide to a teleport's new place (a boat's ten steps; a mob's three, a
+     * minecart's five). */
+    static final int CALM_TICKS = 11;
+    /** A step longer than the longest of the last few by this share, plus {@link #RISE} blocks (20 blocks a second
+     * gained in one tick), is a sudden speed-up. A late update's catch-up stays under it. */
+    private static final double RISE_SHARE = 1.25;
+    private static final double RISE = 1.0;
+    /** How fast the remembered longest step fades, per tick. */
+    private static final double PEAK_FADE = 0.8;
+    /** Ticks a client copy may stand still while its velocity says it flies: the server puts an untracked copy where
+     * it is at its next update, every 20 ticks for an arrow. Past this the velocity is old news (an arrow that stuck). */
+    private static final int STALE_TICKS = 20;
+    /** How far past its velocity a step may reach (lerps, drag), as a share, plus blocks. */
+    private static final double REACH_SHARE = 1.5;
+    private static final double REACH_SLACK = 0.5;
+    /** The least cosine between a step and the velocity it is flown with. */
+    private static final double ALONG = 0.7;
+    /** The player's own step may differ this much, blocks, from what their velocity accounts for (friction). */
+    private static final double OWN_SLACK = 1.0;
+
+    /** What was seen of one object: where it was last tick and how it has been moving. */
+    private static final class Track {
+        @Nullable
+        Vec3 pos;
+        /** The longest recent step, blocks, fading by {@link #PEAK_FADE} a tick. */
+        double peak;
+        /** Ticks since the last sudden speed-up (or the first sighting). */
+        int calm;
+        /** Ticks in a row it has not moved. */
+        int still;
+        /** The ticks it stood still before this tick's step. */
+        int waited;
+        /** Last tick's (relative position . relative velocity); NaN when last tick was no flight past the player. */
+        double dot = Double.NaN;
+
+        /** Moves the track to {@code at}; answers this tick's change of place, or null on the first sighting. */
+        @Nullable
+        Vec3 advance(Vec3 at) {
+            Vec3 before = pos;
+            pos = at;
+            if (before == null) {
+                peak = 0.0;
+                calm = 0;
+                still = 0;
+                waited = 0;
+                return null;
+            }
+            Vec3 d = at.subtract(before);
+            double len = d.length();
+            calm = len > peak * RISE_SHARE + RISE ? 0 : calm + 1;
+            peak = Math.max(len, peak * PEAK_FADE);
+            waited = still;
+            still = d.lengthSqr() < 1.0E-12 ? still + 1 : 0;
+            return d;
+        }
+
+        void reset() {
+            pos = null;
+            peak = 0.0;
+            calm = 0;
+            still = 0;
+            waited = 0;
+            dot = Double.NaN;
+        }
+    }
+
+    private static final Map<Long, Track> TRACKS = new HashMap<>();
+    private static final Track ROOT = new Track();
+    @Nullable
+    private static Entity rootEntity;
+    @Nullable
+    private static ClientLevel trackedLevel;
     private static final Map<Long, Long> LAST_TILT = new HashMap<>();
-    private static final Map<Long, Vec3> PREV_SHIP_POS = new HashMap<>();
     private static long ticks;
 
     private static boolean active;
@@ -58,10 +147,20 @@ public final class FlybyTilt {
 
     /** Ends of a pass the maths can be read from: set by {@link #consider}. Test hook. */
     public static volatile int passes;
+    /** Ticks on which an object's place changed fast enough for a pass but was not flown (a teleport). Test hook. */
+    public static volatile int unflown;
+    /** Ticks on which the player's own place changed without flying (their teleport), so no pass could end. Test hook. */
+    public static volatile int ownJumps;
     /** The roll the last {@link #apply} added, degrees. Test hook. */
     public static volatile double lastRoll;
     /** The direction (degrees, vanilla's hurtDir) of the last roll {@link #apply} added. Test hook. */
     public static volatile double lastDir;
+
+    private static void forget() {
+        TRACKS.clear();
+        ROOT.reset();
+        rootEntity = null;
+    }
 
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
@@ -69,58 +168,99 @@ public final class FlybyTilt {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null) {
-            PREV_DOT.clear();
+            forget();
+            trackedLevel = null;
             LAST_TILT.clear();
-            PREV_SHIP_POS.clear();
             active = false;
             return;
         }
         if (mc.isPaused()) return;
         ticks++;
+        if (mc.level != trackedLevel) {
+            forget();
+            trackedLevel = mc.level;
+        }
         FullStopConfig.ClientConfigValues cfg = FullStopConfig.CLIENT;
         if (!cfg.flybyTilt.get() || player.isSpectator() || !player.isAlive()) {
-            PREV_DOT.clear();
+            forget();
             return;
         }
         boolean blocked = mc.screen != null;
         if (Ships.available() && Ships.managing(player) != null) { // standing on a ship: relative speeds are ship-local
-            PREV_DOT.clear();
+            forget();
             return;
         }
 
-        double minSpeed = cfg.flybyMinSpeed.get();
+        // the player's own motion: a teleport of theirs (or of what they ride) moves every relative position at once
         Entity root = player.getRootVehicle();
+        if (root != rootEntity) {
+            ROOT.reset();
+            rootEntity = root;
+        }
+        Vec3 rootStep = ROOT.advance(root.position());
+        boolean ownJump = flight(ROOT, rootStep, root.getDeltaMovement(), false) == null;
+        Vec3 pv = ownJump || rootStep == null ? Vec3.ZERO : rootStep.scale(20.0);
+        if (ownJump) ownJumps++;
+
         Vec3 eye = player.getEyePosition();
-        Vec3 pv = new Vec3(root.getX() - root.xo, root.getY() - root.yo, root.getZ() - root.zo).scale(20.0);
         Set<Long> seen = new HashSet<>();
 
         AABB box = new AABB(eye, eye).inflate(SEARCH);
         List<Entity> entities = mc.level.getEntities((Entity) null, box, e -> candidate(e, player, root));
         for (Entity e : entities) {
-            Vec3 ev = new Vec3(e.getX() - e.xo, e.getY() - e.yo, e.getZ() - e.zo).scale(20.0);
+            long key = e.getId();
+            seen.add(key);
+            Track t = TRACKS.computeIfAbsent(key, k -> new Track());
             AABB bb = e.getBoundingBox();
-            consider(e.getId(), bb.getCenter(), ev, bb, pv, eye, blocked, seen, player);
+            Vec3 centre = bb.getCenter();
+            Vec3 d = t.advance(centre);
+            consider(key, t, d, flight(t, d, e.getDeltaMovement(), velocityKnown(e)), centre, bb, pv, eye, blocked, player);
         }
         if (Ships.available()) {
-            Set<Long> shipSeen = new HashSet<>();
             for (ShipRef ship : Ships.intersecting(mc.level, box.inflate(32.0))) {
-                long id = ship.id();
-                shipSeen.add(id);
                 Vec3 c = ship.position();
                 AABB bb = ship.worldAabb();
                 if (c == null || bb == null) continue;
+                long key = SHIP_KEY + ship.id();
+                seen.add(key);
+                Track t = TRACKS.computeIfAbsent(key, k -> new Track());
+                Vec3 d = t.advance(c);
                 Vec3 sv = ship.velocity();
-                Vec3 before = PREV_SHIP_POS.put(id, c);
-                if (sv == null || before == null) {
-                    if (before == null) continue;
-                    sv = c.subtract(before).scale(20.0);
-                }
-                consider(SHIP_KEY + id, c, sv, bb, pv, eye, blocked, seen, player);
+                consider(key, t, d, flight(t, d, sv == null ? null : sv.scale(1.0 / 20.0), false), c, bb, pv, eye, blocked, player);
             }
-            PREV_SHIP_POS.keySet().removeIf(k -> !shipSeen.contains(k));
         }
-        PREV_DOT.keySet().removeIf(k -> !seen.contains(k));
+        TRACKS.keySet().removeIf(k -> !seen.contains(k));
+        if (ownJump) {
+            for (Track t : TRACKS.values()) t.dot = Double.NaN;
+        }
         if (ticks % 200 == 0) LAST_TILT.values().removeIf(t -> ticks - t > 2400);
+    }
+
+    /**
+     * The velocity, blocks a tick, that this tick's change of place {@code d} was flown with, or null when it was no
+     * flight: the first sighting, a teleport, the client's glide to a teleport's new place.
+     *
+     * @param own the object's own velocity, blocks a tick, as the client knows it (null when it has none)
+     * @param ownOnly whether {@code own} is all there is to go by (a mob: its velocity comes from the server)
+     */
+    @Nullable
+    private static Vec3 flight(Track t, @Nullable Vec3 d, @Nullable Vec3 own, boolean ownOnly) {
+        if (d == null) return null;
+        if (own != null && own.lengthSqr() > 1.0E-4 && t.waited <= STALE_TICKS) {
+            double v = own.length();
+            double len = d.length();
+            boolean along = len <= REACH_SLACK || d.dot(own) >= ALONG * len * v;
+            if (along && len <= (t.waited + 1) * v * REACH_SHARE + REACH_SLACK) return own;
+        }
+        if (ownOnly) return null;
+        if (t == ROOT && own != null && d.distanceTo(own) <= OWN_SLACK) return d; // the player's own step and friction
+        return t.calm >= CALM_TICKS ? d : null;
+    }
+
+    /** A mob nobody steers whose type has the server send its velocity (all but a few, the bat and the wither among
+     * them): the client's copy knows how it flies. */
+    private static boolean velocityKnown(Entity e) {
+        return e instanceof Mob && e.getType().trackDeltas() && !(e.getControllingPassenger() instanceof Player);
     }
 
     private static boolean candidate(Entity e, LocalPlayer player, Entity root) {
@@ -130,17 +270,22 @@ public final class FlybyTilt {
         return !(Ships.available() && Ships.inShipyard(e.level(), e.getX(), e.getY(), e.getZ()));
     }
 
-    private static void consider(long key, Vec3 centre, Vec3 velocity, AABB bounds, Vec3 playerVelocity, Vec3 eye,
-                                 boolean blocked, Set<Long> seen, LocalPlayer player) {
+    private static void consider(long key, Track t, @Nullable Vec3 step, @Nullable Vec3 flight, Vec3 centre, AABB bounds,
+                                 Vec3 playerVelocity, Vec3 eye, boolean blocked, LocalPlayer player) {
         FullStopConfig.ClientConfigValues cfg = FullStopConfig.CLIENT;
-        Vec3 rel = velocity.subtract(playerVelocity);
+        double prev = t.dot;
+        t.dot = Double.NaN;
+        if (flight == null) {
+            if (step != null && step.scale(20.0).subtract(playerVelocity).length() >= cfg.flybyMinSpeed.get()) unflown++;
+            return;
+        }
+        Vec3 rel = flight.scale(20.0).subtract(playerVelocity);
         double speed = rel.length();
         if (!(speed >= cfg.flybyMinSpeed.get()) || !Double.isFinite(speed)) return;
         Vec3 r = centre.subtract(eye);
         double dot = r.dot(rel);
-        seen.add(key);
-        Double prev = PREV_DOT.put(key, dot);
-        if (prev == null || !(prev < 0.0 && dot >= 0.0)) return;
+        t.dot = dot;
+        if (!(prev < 0.0 && dot >= 0.0)) return; // NaN: last tick was no flight past the player
 
         // closest approach now: the miss is the part of the offset across the direction of travel
         Vec3 dir = rel.scale(1.0 / speed);

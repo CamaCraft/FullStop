@@ -207,7 +207,11 @@ public final class BlockPhasing {
         if (cap == null || living.tickCount - cap.getLastTick() > 2) return false;
 
         double confirmMps = FullStopConfig.SERVER.phaseMinimumSpeed.get() * 0.8;
-        return cap.getPreviousScaledVelocity().lengthSqr() >= confirmMps * confirmMps;
+        if (cap.getPreviousScaledVelocity().lengthSqr() < confirmMps * confirmMps) return false;
+        // a boss stays on top of its arena's sand or snow (Bosses): a leap at speed would bury it
+        if (net.camacraft.fullstop.common.physics.rules.Bosses.keepsArena(living)) return false;
+        // a match that switches the pass through loose blocks off (a game of Spleef: the snow floors stay solid)
+        return !net.camacraft.fullstop.common.physics.rules.MatchSwitches.phasingRefused(living, cap);
     }
 
     /**

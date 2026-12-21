@@ -206,6 +206,19 @@ public final class FullStopTags {
      */
     public static final TagKey<EntityType<?>> FALL_DAMAGE_IMMUNE = entityTag("fall_damage_immune");
 
+    /**
+     * Entities a landing never rides (2.0.18, Entity Riding's {@code RideBlacklist}): spell effects that are mobs, ghosts,
+     * bosses, mobs that teleport, burrow or sit fixed in place, other mods' characters. Each entry of another mod is
+     * optional. The config list {@code entityRidingAllowed} lets a server ride one of them all the same.
+     */
+    public static final TagKey<EntityType<?>> RIDING_BLACKLIST = entityTag("riding_blacklist");
+
+    /**
+     * Entities a landing rides although one of {@code RideBlacklist}'s general rules says no (a summon, a trader, a boss
+     * by name...). Empty by default; {@link #RIDING_BLACKLIST} wins over it.
+     */
+    public static final TagKey<EntityType<?>> RIDING_ALLOWED = entityTag("riding_allowed");
+
     // ---- cached tag answers (2026-10-23) --------------------------------------------------------------------------
     //
     // A tag test hashes the TagKey (a record: its hash is worked out again on every call) into the holder's tag set.

@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {"id": "#forge:bosses", "required": false},
+    {"id": "#c:bosses", "required": false},
+    "minecraft:wither",
+    "minecraft:ender_dragon",
+    "minecraft:warden",
+    "minecraft:elder_guardian",
+    {"id": "mowziesmobs:ferrous_wroughtnaut", "required": false},
+    {"id": "mowziesmobs:frostmaw", "required": false},
+    {"id": "mowziesmobs:umvuthi", "required": false},
+    {"id": "mowziesmobs:sculptor", "required": false},
+    {"id": "alexsmobs:void_worm", "required": false},
+    {"id": "alexsmobs:warped_mosco", "required": false}
+  ]
+}

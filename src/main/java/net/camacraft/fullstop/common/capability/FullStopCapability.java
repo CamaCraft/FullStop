@@ -194,6 +194,23 @@ public class FullStopCapability {
     /** The game time of this body's last cut by a stonecutter's saw (StonecutterHazard, 2.0.11); MIN_VALUE: never. */
     private long lastStonecutterCut = Long.MIN_VALUE;
 
+    // A MACE SMASH THAT LANDED (2.0.17, common/compat/trials/TrialsMace). As in vanilla 1.21 the blow takes the
+    // smasher's fall: what is left of it is a fall from where the blow landed. The server tells the smasher's client to
+    // stop falling there, but a player's motion is its client's, and the landing can reach the server before the client
+    // has heard (a smash is struck a block or two over the ground at 20 m/s and more). So from the smash until the body
+    // lands, rises above that place, or SMASH_FALL_TICKS pass, it is measured as falling no faster than a body dropped
+    // from there would at its depth below it (afterSmash): a client that stopped is never faster, one that hasn't yet
+    // is billed as if it had, and a fall that goes on far below the blow is billed from the blow's height, as vanilla
+    // bills the fall distance it counts afresh from the smash. smashUntil: the game time it lapses, MIN_VALUE for none;
+    // smashHeight: the place's height along the frame's up.
+    private static final int SMASH_FALL_TICKS = 200;
+    /** How far above the smash the body may be (a server position a tick old) before its fall is a new one. */
+    private static final double SMASH_RISE_BLOCKS = 0.5;
+    /** Blocks of fall allowed over the depth below the smash, for the tick a position is behind. */
+    private static final double SMASH_SLACK_BLOCKS = 0.25;
+    private long smashUntil = Long.MIN_VALUE;
+    private double smashHeight;
+
     // A fast impact's deceleration lands one tick AFTER the collision flag is set
     // (on the contact tick the entity travels the whole sub-block gap, so little
     // speed is lost yet). These keep the "we hit something" evidence alive for a
@@ -235,14 +252,16 @@ public class FullStopCapability {
     // afterGap: the samples before this one were dropped (more than MAX_QUEUED_SAMPLES client
     // ticks arrived between two server ticks: a server stall), so its move from the last stepped
     // position spans several client ticks (see #reanchor).
+    // carrierGround: for a rider's replay of its vehicle's steps, whether the vehicle was on the ground at the end of
+    // that step (1, 0), or -1 (not a replay): the rider's own ground flag is not kept while it rides (see tickVelocity).
     private record MoveSample(Vec3 position, @Nullable Vec3 clientVelocityMps,
                               boolean horizontalCollision, boolean verticalCollision,
                               boolean onGround, float yaw,
                               @Nullable Vec3 clientCarryMps, @Nullable Vec3 clientPushMps,
-                              boolean afterGap) {
+                              boolean afterGap, int carrierGround) {
         MoveSample afterAGap() {
             return new MoveSample(position, clientVelocityMps, horizontalCollision, verticalCollision, onGround, yaw,
-                    clientCarryMps, clientPushMps, true);
+                    clientCarryMps, clientPushMps, true, carrierGround);
         }
     }
 
@@ -256,6 +275,10 @@ public class FullStopCapability {
     // a dead stop - racers and boat passengers were blinded and nauseated by a
     // perfectly smooth ride.
     private final java.util.ArrayList<Vec3> steppedPositions = new java.util.ArrayList<>(4);
+    // Whether the body was on the ground at the end of each of those steps (bit i for step i).
+    private long steppedGroundBits = 0L;
+    // The step being taken: its carrier's ground (MoveSample.carrierGround), -1 when it is no rider's replay.
+    private int stepCarrierGround = -1;
     private boolean steppedPerSample = false;
     private long steppedTick = Long.MIN_VALUE;
     // false on a server tick that received no client tick of motion: the
@@ -296,6 +319,20 @@ public class FullStopCapability {
     // clear it. Raise it to make the effects even less twitchy; lower it toward 0
     // to restore the old hair-trigger behavior.
     private static final double GFORCE_NOISE_FLOOR = 2.0;
+    // A step's lift may come out a hair over the step height (m/s: 0.025 blocks in a tick).
+    private static final double STEP_SLACK_MPS = 0.5;
+    // Steps left in which nothing is felt after a position snap: a teleport or a position the server set, a stop in a
+    // block that holds, getting on or off a vehicle (see tickSpeed). The move into the snap and out of it is no
+    // acceleration the body went through.
+    private int feltQuietSteps = 0;
+    private boolean feltQuietNow = false;
+    /**
+     * Test switch (system property {@code fullstop.steps.oldRule}): 2.0.17's reading of steps and snaps, for the game
+     * tests' control (a rider judged by its own ground flag and step height, snaps felt).
+     */
+    private static boolean oldStepRule() {
+        return Boolean.getBoolean("fullstop.steps.oldRule");
+    }
     private double lastMeasuredSpeed = 0.0;
     /** The pose last tick and the tick it last changed: a carried body's pose change is no motion (see tick). */
     @Nullable
@@ -371,6 +408,7 @@ public class FullStopCapability {
             currentPosition = entity.position();
             previousPosition = currentPosition;
         }
+        if (smashUntil != Long.MIN_VALUE && smashFallOver(entity)) smashUntil = Long.MIN_VALUE;
 
         // Getting into or out of a bed repositions the entity (startSleeping /
         // stopSleeping call setPos directly — no teleport event fires), and the
@@ -435,6 +473,8 @@ public class FullStopCapability {
         FullStopCapability carrier = useSamples ? null : sampledCarrier(entity);
 
         steppedPositions.clear();
+        steppedGroundBits = 0L;
+        stepCarrierGround = -1;
         if (useSamples) {
             if (samples.isEmpty()) {
                 // no client tick of motion reached the server this tick:
@@ -456,10 +496,12 @@ public class FullStopCapability {
                 freshSample = true;
                 Vec3 seat = entity.position().subtract(entity.getVehicle().position());
                 java.util.ArrayDeque<MoveSample> ride = new java.util.ArrayDeque<>(carrier.steppedPositions.size());
-                for (Vec3 vehicleAt : carrier.steppedPositions) {
+                for (int i = 0; i < carrier.steppedPositions.size(); i++) {
+                    Vec3 vehicleAt = carrier.steppedPositions.get(i);
+                    int ground = i < 64 ? (int) ((carrier.steppedGroundBits >>> i) & 1L) : -1;
                     ride.addLast(new MoveSample(vehicleAt.add(seat), null,
                             entity.horizontalCollision, entity.verticalCollision,
-                            entity.onGround(), entity.getYRot(), null, null, false));
+                            entity.onGround(), entity.getYRot(), null, null, false, ground));
                 }
                 stepSamples(entity, ride);
             }
@@ -545,10 +587,13 @@ public class FullStopCapability {
             if (sample.afterGap() && !firstTick) {
                 reanchor(sample.position(), sample.onGround(), sample.yaw());
             } else {
+                stepCarrierGround = sample.carrierGround();
                 step(entity, sample.position(), sample.clientVelocityMps(),
                         sample.horizontalCollision(), sample.verticalCollision(),
                         sample.onGround(), sample.yaw(), sample.clientCarryMps(), sample.clientPushMps());
+                stepCarrierGround = -1;
             }
+            if (sample.onGround() && steppedPositions.size() < 64) steppedGroundBits |= 1L << steppedPositions.size();
             steppedPositions.add(sample.position());
             if (count > 1 && decelerationForce > bestForce) {
                 bestForce = decelerationForce;
@@ -615,6 +660,65 @@ public class FullStopCapability {
         prevPrevOnGround = prevOnGround;
         prevOnGround = onGround;
         groundedTicks = onGround ? Math.min(groundedTicks + 1, 1_000_000) : 0;
+        // The landing after a mace smash has been measured (this step): the smash is over. The speeds on record are the
+        // forgiven ones, so the same stop read again a step later (a two-tick impact) finds nothing more to bill, and
+        // whatever the body does next (a jump, a step off a ledge) is measured as it is.
+        if (onGround) smashUntil = Long.MIN_VALUE;
+    }
+
+    /**
+     * A mace smash by this body landed (see {@link #SMASH_FALL_TICKS}'s notes): its fall so far is the blow's. Server
+     * side, at the hit.
+     */
+    public void beginSmashFall(Entity entity) {
+        GravityFrame at = currentFrame(entity);
+        smashHeight = at.vertical(entity.position());
+        smashUntil = entity.level().getGameTime() + SMASH_FALL_TICKS;
+        // the speeds on record are the fall's: a stop within the next two steps would be measured against them
+        velocityMps = smashCapped(at, velocityMps, 0.0);
+        prevVelocityMps = smashCapped(at, prevVelocityMps, 0.0);
+        prevPrevVelocityMps = smashCapped(at, prevPrevVelocityMps, 0.0);
+        clientVelocityMps = null;
+    }
+
+    /** Whether a mace smash's fall is being forgiven right now (from the smash to the landing after it). */
+    public boolean smashFallForgiven() {
+        return smashUntil != Long.MIN_VALUE;
+    }
+
+    /** Ends the forgiveness of a mace smash's fall at once (see {@link #beginSmashFall}). */
+    public void endSmashFall() {
+        smashUntil = Long.MIN_VALUE;
+    }
+
+    /**
+     * Whether the fall a smash forgave is over without a landing: its time has run out, the body was teleported, died,
+     * mounted something or spread an elytra, or it is above where the blow landed (a Wind Burst bounce, a launch: the
+     * fall from up there is a new one, billed whole, as vanilla 1.21 bills it).
+     */
+    private boolean smashFallOver(Entity entity) {
+        if (entity.level().getGameTime() > smashUntil || hasTeleported || jumped) return true;
+        if (!entity.isAlive() || entity.isPassenger()) return true;
+        if (entity instanceof LivingEntity living && living.isFallFlying()) return true;
+        return currentFrame(entity).vertical(entity.position()) > smashHeight + SMASH_RISE_BLOCKS;
+    }
+
+    /** A measured velocity (m/s) at {@code position} while a smash's fall is forgiven; itself otherwise. */
+    private Vec3 afterSmash(Vec3 mps, Vec3 position) {
+        if (smashUntil == Long.MIN_VALUE) return mps;
+        return smashCapped(frame, mps, smashHeight - frame.vertical(position));
+    }
+
+    /**
+     * {@code mps} with its speed along the frame's down held to what a body dropped from rest reaches {@code fallen}
+     * blocks down (and {@link #SMASH_SLACK_BLOCKS} more); its motion across and upward is untouched.
+     */
+    private static Vec3 smashCapped(GravityFrame frame, Vec3 mps, double fallen) {
+        double down = -frame.vertical(mps);
+        if (down <= 0.0) return mps;
+        double allowed = net.camacraft.camafy.physics.VanillaFall.impactSpeedForFallDistance(
+                Math.max(0.0, fallen) + SMASH_SLACK_BLOCKS);
+        return down <= allowed ? mps : mps.add(frame.up().scale(down - allowed));
     }
 
     /**
@@ -727,7 +831,7 @@ public class FullStopCapability {
             MoveSample oldest = samples.pollFirst();
             if (oldest != null) samples.addFirst(oldest.afterAGap());
         }
-        samples.addLast(new MoveSample(position, velocity, horizontal, vertical, onGround, yaw, carry, shove, false));
+        samples.addLast(new MoveSample(position, velocity, horizontal, vertical, onGround, yaw, carry, shove, false, -1));
     }
 
     /**
@@ -858,7 +962,8 @@ public class FullStopCapability {
         // (zero the Y term when grounded / while falling) flipped on and off from
         // tick to tick at speed, making the blackout and audio muffle flash.
         // Seated on a ship: the seat's acceleration (m/s^2, as m/s per tick).
-        Vec3 felt = seated ? seatAccelerationMps2.scale(0.05) : acceleration;
+        // Just after a position snap: as at rest (see feltQuietSteps).
+        Vec3 felt = seated ? seatAccelerationMps2.scale(0.05) : feltQuietNow ? Vec3.ZERO : acceleration;
         double gForceMagnitude = Math.max(felt.subtract(gravityVector).length() - baseline - GFORCE_NOISE_FLOOR, 0.0);
 
         if (gForceMagnitude < 0.001 && avgAccel < 0.001) {
@@ -927,6 +1032,8 @@ public class FullStopCapability {
             prevFrameMotionMps = Vec3.ZERO;
             prevPrevFrameMotionMps = Vec3.ZERO;
             pushMps = Vec3.ZERO;
+            // the speed it moves at after the snap, measured from zero, is no acceleration it felt
+            feltQuietSteps = Math.max(feltQuietSteps, 2);
             return;
         }
 
@@ -945,6 +1052,7 @@ public class FullStopCapability {
             prevPrevFrameMotionMps = Vec3.ZERO;
             pushMps = Vec3.ZERO;
             acceleration = Vec3.ZERO;
+            feltQuietSteps = Math.max(feltQuietSteps, 2);
             return;
         }
 
@@ -973,6 +1081,11 @@ public class FullStopCapability {
         // billed that much faster (a pig's 10-block landing under 100 ms ticks: 9.1 against 6.23 at the game's pace).
         // A ship's carry and shove are the ship's, never stretched.
         if (motionStretch != 1.0 || sizeMotion != 1.0) actualVelocity = actualVelocity.scale(1.0 / (motionStretch * sizeMotion));
+        // after a mace smash that landed, the fall the blow took is not this body's any more (see SMASH_FALL_TICKS)
+        if (smashUntil != Long.MIN_VALUE) {
+            actualVelocity = afterSmash(actualVelocity, position);
+            if (clientVelocityMps != null) clientVelocityMps = afterSmash(clientVelocityMps, position);
+        }
         // A rider in one of a ship's seats moves only with its seat: VS puts it where the seat is every tick, so
         // all of its motion is the ship's. On a rotor that seat swings round at up to hundreds of m/s, and VS's
         // uneven physics steps made it read as a rider flying past the speed of sound and stopping dead, over and
@@ -1041,6 +1154,7 @@ public class FullStopCapability {
             prevFrameMotionMps = Vec3.ZERO;
             prevPrevFrameMotionMps = Vec3.ZERO;
             pushMps = Vec3.ZERO;
+            feltQuietSteps = Math.max(feltQuietSteps, 2);
             return;
         }
         lastMeasuredSpeed = measuredSpeed;
@@ -1073,12 +1187,25 @@ public class FullStopCapability {
             velocityMps = actualVelocity;
         }
 
-        if (entity instanceof LivingEntity && onGround) {
+        // What lifts the body over a ledge in one tick, and whether that is on the ground: the body itself, or, for a
+        // rider, the vehicle it rides. Vanilla's step moves a vehicle up as far as its step height in a single tick (a
+        // horse a whole block, a camel one and a half), and the rider with it, while the rider's own ground flag is not
+        // kept up to date at all: a horse stepping up a block read as a rider launched at 20 m/s and stopped again the
+        // next tick, and a gallop over uneven ground built up the blackout. The step height is Forge's, with the Step
+        // Height attribute (what mods and gear add to it): with maxUpStep alone, a player whose step was raised to a
+        // block read every step up as a launch.
+        boolean oldRule = oldStepRule();
+        Entity lifter = oldRule ? entity : entity.getRootVehicle();
+        boolean liftGrounded = lifter == entity ? onGround
+                : stepCarrierGround >= 0 ? stepCarrierGround == 1 : lifter.onGround();
+        double liftStepMps = (oldRule ? entity.maxUpStep() : lifter.getStepHeight()) * 20;
+        if (!oldRule && liftStepMps > 0) liftStepMps += STEP_SLACK_MPS;
+        if ((entity instanceof LivingEntity || lifter instanceof LivingEntity) && liftGrounded) {
             // One tick of the entity's own gravity (m/s): 1.6 under vanilla gravity, less on the
             // Moon, nothing in space (Camafy's reading, every source).
             double gravityStep = gravityBpt2.length() * 20 + 1.0e-9;
-            // How far vanilla's auto-step can lift the entity in a single tick.
-            double stepUp = entity.maxUpStep() * 20;
+            // How far vanilla's auto-step can lift the entity (or the vehicle it rides) in a single tick.
+            double stepUp = liftStepMps;
             // Along the frame's up: standing on a plated wall, the floor drift
             // and the step pop happen along the field, and onGround is the
             // frame's grounded flag.
@@ -1098,14 +1225,16 @@ public class FullStopCapability {
             if (groundedDrift || autoStep) {
                 velocityMps = frame.horizontalPart(velocityMps);
             }
-        } else if (onGround) {
+        } else if (liftGrounded) {
             // Non-living grounded movers (boats, minecarts) carry the same
             // gravity-drift artifact but have no gravity attribute; a small
             // fixed window covers their per-tick drift. Left in, the drift
             // tilts the collision rays slightly downward, which is what let a
             // boat gliding on ice clip the floor seams ahead as "wall" hits.
+            // A mod's vehicle that steps (a step height above 0; boats and
+            // minecarts have none) settles onto the ledge the same way.
             double vy = frame.vertical(velocityMps);
-            if (vy < 0 && vy >= -2.0 * Math.min(1.0, gravityStrength)) {
+            if ((vy < 0 && vy >= -2.0 * Math.min(1.0, gravityStrength)) || (!oldRule && vy > 0 && vy <= liftStepMps)) {
                 velocityMps = frame.horizontalPart(velocityMps);
             }
         }
@@ -1116,6 +1245,7 @@ public class FullStopCapability {
         // measured relative to the ship the entity rides, not the world.
         Vec3 actualVelocity = currentPosition.subtract(previousPosition).scale(20).subtract(frameMotionMps).subtract(pushMps);
         if (motionStretch != 1.0 || sizeMotion != 1.0) actualVelocity = actualVelocity.scale(1.0 / (motionStretch * sizeMotion));
+        if (smashUntil != Long.MIN_VALUE) actualVelocity = afterSmash(actualVelocity, currentPosition);
 
         // WORLD-axis components first: block faces are world-aligned whatever
         // frame the entity is in, so the flush-stop evidence (speed lost on a
@@ -1187,6 +1317,9 @@ public class FullStopCapability {
         acceleration = velocityMps.subtract(prevVelocityMps);
         // a stretched tick is that many ticks of real time: the change it brought is felt over all of them
         if (motionStretch != 1.0) acceleration = acceleration.scale(1.0 / motionStretch);
+        // a step just after a position snap: nothing felt (the acceleration stays on record for the rays)
+        feltQuietNow = feltQuietSteps > 0 && !oldStepRule();
+        if (feltQuietSteps > 0) feltQuietSteps--;
     }
 
     /** How much further than its own velocity a body grown by a size mod moves (1 otherwise). */
@@ -1565,6 +1698,8 @@ public class FullStopCapability {
         if (lastVehicleId != Integer.MIN_VALUE && vehicleId != lastVehicleId) {
             poseChangedTick = entity.tickCount;
             rideChangedGameTime = entity.level().getGameTime();
+            // put onto the seat, or beside the vehicle: the move into that place and the stop there are no g-force
+            feltQuietSteps = Math.max(feltQuietSteps, 3);
         }
         lastVehicleId = vehicleId;
     }
@@ -1917,6 +2052,8 @@ public class FullStopCapability {
         this.pushMps = Vec3.ZERO;
         this.clientVelocityMps = null;
         this.lastHeading = null;
+        // the next step measures from zero: what it reads is no acceleration the body went through
+        this.feltQuietSteps = Math.max(this.feltQuietSteps, 2);
     }
 
     public void setJustBounced(boolean justBounced) {
@@ -1957,6 +2094,25 @@ public class FullStopCapability {
     // when, so a body that stays within that block isn't scanned again for half a second.
     private long slowingClearPos = Long.MIN_VALUE;
     private int slowingClearTick = Integer.MIN_VALUE;
+
+    // A host's answer about the pass through loose blocks (MatchSwitches.PHASING), kept a few ticks: the question
+    // sits in a collision query. Written on the server thread only; a reader elsewhere sees the last answer.
+    private volatile boolean phasingRefused;
+    private volatile int phasingAnswerTick = Integer.MIN_VALUE;
+
+    public boolean phasingAnswerFresh(int now, int ticks) {
+        int at = phasingAnswerTick;
+        return at != Integer.MIN_VALUE && now - at >= 0 && now - at < ticks;
+    }
+
+    public boolean phasingRefused() {
+        return phasingRefused;
+    }
+
+    public void notePhasingAnswer(int now, boolean refused) {
+        phasingRefused = refused;
+        phasingAnswerTick = now;
+    }
 
     /** Whether no slowing block was found around {@code blockPos} within the last {@code ticks} ticks. */
     public boolean slowingClearAt(long blockPos, int now, int ticks) {

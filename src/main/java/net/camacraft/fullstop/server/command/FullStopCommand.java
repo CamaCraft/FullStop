@@ -48,6 +48,9 @@ public final class FullStopCommand {
                         .then(Commands.literal("held").executes(FullStopCommand::weighHeld))
                         .then(Commands.argument("targets", EntityArgument.entities())
                                 .executes(FullStopCommand::weighTargets)))
+                .then(Commands.literal("rideable")
+                        .then(Commands.argument("targets", EntityArgument.entities())
+                                .executes(FullStopCommand::rideable)))
                 .then(Commands.literal("ship")
                         .then(Commands.literal("info").executes(FullStopCommand::shipInfo))
                         .then(shipWeight())));
@@ -130,7 +133,23 @@ public final class FullStopCommand {
             String line = String.format(Locale.ROOT, "%s: %.2f kg (body %.2f + carried %.2f, basis: %s)%s",
                     entity.getName().getString(), kg, mass.bodyKg(), mass.carriedKg(),
                     mass.basis().name().toLowerCase(Locale.ROOT).replace('_', ' '),
-                    withRiders > kg ? String.format(Locale.ROOT, " (%.2f kg with riders)", withRiders) : "");
+                    withRiders > kg ? String.format(Locale.ROOT, " (%.2f kg with riders)", withRiders) : "")
+                    + (net.camacraft.fullstop.common.physics.rules.Bosses.isBoss(entity)
+                    ? "; " + net.camacraft.fullstop.common.physics.rules.Bosses.describe(entity) : "");
+            ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+        }
+        return targets.size();
+    }
+
+    /** Whether a landing would ride each target (Entity Riding's kinds and its blacklist), for whoever runs the command. */
+    private static int rideable(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        Collection<? extends Entity> targets = EntityArgument.getEntities(ctx, "targets");
+        Entity rider = ctx.getSource().getEntity();
+        for (Entity entity : targets) {
+            String kind = net.camacraft.fullstop.server.physics.interaction.EntityRiding.rideable(entity)
+                    ? "a kind that is ridden" : "not a kind that is ridden (a mob, a boat or a rideable minecart, by config)";
+            String line = entity.getName().getString() + " (" + net.minecraft.world.entity.EntityType.getKey(entity.getType()) + "): " + kind + "; "
+                    + net.camacraft.fullstop.server.physics.interaction.RideBlacklist.describe(entity, rider);
             ctx.getSource().sendSuccess(() -> Component.literal(line), false);
         }
         return targets.size();

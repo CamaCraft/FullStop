@@ -777,3 +777,47 @@ Needs Flow Fun. Optional: F3+V shows a red ray on the oobleck's surface as you f
 - [ ] **With Pehkui, `/scale set pehkui:base 10` on yourself; walk over rough ground, jump, fall a few blocks.** *Expect:* no impact damage from walking or jumping, no blackout from a fall; landings cost about what they cost at normal size. `/scale set pehkui:base 0.25`: a shrunk body still moves and lands at its own, slower speed.
 - [ ] **Push a cat, an ocelot and (with Alex's Mobs) a snow leopard off a 10-block ledge.** *Expect:* no landing damage; a pig dropped beside them is hurt. A type added to `fullstop:fall_damage_immune` in a data pack is spared too.
 - [ ] **Stand still and let an arrow, a fast minecart or a ship fly past within a few blocks at 20+ blocks a second (client `flybyTilt` on).** *Expect:* the view rolls a little toward the side it passed, once, like a light hit; bigger, faster and closer objects tilt more. Nothing while riding the thing, in a menu or in spectator; Damage Tilt at 0% in Accessibility: no tilt; `flybyTilt = false`: no tilt.
+
+## 51. The mace smash and the smasher's fall (2.0.17) `[NEW]`
+- [ ] **In survival with Trials Chambers' mace, jump off a 10-block ledge and hit a mob standing below while still falling (a critical hit); then from 30 or 40 blocks.** *Expect:* the hit stops your fall in the air (as in 1.21), you drop the last block or two and take no landing damage. The mob takes what it took before.
+- [ ] **The same jump, missing the mob; the same jump hitting it with a sword; holding the mace without swinging.** *Expect:* the landing costs the whole fall, as before.
+- [ ] **Smash a mob, land, then walk off the same ledge again without hitting anything.** *Expect:* that fall is billed in full.
+- [ ] **With Wind Burst on the mace, smash a mob from a few blocks up.** *Expect:* you are thrown up; landing from the top of the bounce without another smash costs that fall (about 7 blocks with Wind Burst I), as in 1.21. Smashing again on the way down spares it again.
+- [ ] **Dive in elytra flight and hit a mob with the mace.** *Expect:* the crash is billed as any elytra landing: gliding is no smash for the fall.
+- [ ] **Set `maceSmashSparesTheFall = false` (Enchantments) and smash from 10 blocks.** *Expect:* the landing hurts as a 10-block fall, as before 2.0.17.
+
+## 52. What a landing never rides (2.0.18) `[NEW]` `[FIX]`
+- [ ] **Jump onto a cow, a horse, a pig and into a boat.** *Expect:* you ride each, as before.
+- [ ] **With Iron's Spells, cast Summon Swords and jump about among the swords; cast Summon Polar Bear and jump on the bear; cast the spectral steed and jump on it.** *Expect:* never on a sword or the bear; on the steed, yes.
+- [ ] **Jump onto an enderman, a warden, a villager, a tamed dog, your own tamed animal of another mod (an Alex's Mobs bear), a Camafy NPC that walks.** *Expect:* you ride none of them and land beside or through them as with Entity Riding off. A stranger's tamed bear can be ridden.
+- [ ] **Add `"minecraft:cow"` to `entityRidingBlacklist` (server config, `Entity Riding`), then `"minecraft:co*"`, then `"#forge:bosses"`.** *Expect:* cows are not ridden while listed, at once, without a restart. `entityRidingAllowed = ["minecraft:warden"]`: the warden is ridden. `entityRidingRulesOff = ["own_pets"]`: your own tamed bear is ridden.
+- [ ] **A data pack with `data/fullstop/tags/entity_types/riding_blacklist.json` listing `minecraft:pig`, then `/reload`.** *Expect:* pigs are not ridden after the reload.
+- [ ] **Stand on the edge of a ledge while a mob below jumps or is thrown up under your feet (a slime, a horse jumping).** *Expect:* you don't end up riding it. **Land a hop on the ground with a low flying mob at your waist.** *Expect:* the same.
+- [ ] **`/fullstop rideable @e[distance=..8]`.** *Expect:* a line per entity: ridden or not, and the list or rule that keeps it out.
+
+## 53. Steps are no g-force, on foot or riding (2.0.18) `[FIX]`
+- [ ] **Ride a horse at a gallop up a hillside of one-block steps for half a minute; then a camel.** *Expect:* no tunnel vision, no muffle, no blackout or nausea.
+- [ ] **Ride a horse off a 6 to 8 block drop.** *Expect:* the landing is felt (a short vignette) and hurts the horse and you as before.
+- [ ] **Gallop and turn hard, jump the horse repeatedly.** *Expect:* those still build the g-force as before (a long run of jumps can tint the view).
+- [ ] **Walk and sprint up stairs and slabs; with a Step Height boost (an item or mod that raises it), walk up full blocks.** *Expect:* nothing felt.
+- [ ] **Get on and off a horse, a boat and a minecart; be teleported (`/tp`) while running.** *Expect:* no flicker of the vignette.
+
+## 54. Your own claim keeps its blocks; impact-immune mobs (2.0.19) `[NEW]`
+- [ ] **On a claim of your own (Open Parties and Claims), sprint-jump or fly fast into a glass wall, land hard on ice, throw a heavy item at glass.** *Expect:* nothing breaks or cracks; you are still hurt by the wall or the landing.
+- [ ] **The same a few blocks outside the claim, and with the wall just across the claim's edge.** *Expect:* blocks outside the claim break as before.
+- [ ] **Turn "Protect From Own Impacts" off (faction menu, Rules tab, My land, Building and breaking; or `/opac player-config set claims.protection.ownImpacts false`).** *Expect:* your crashes break blocks on your claim again. A friend outside your party flying into your wall breaks nothing, either way.
+- [ ] **Throw a Spelunkery dust bunny, a bat or an Alex's Mobs bird hard into a wall; drop an iron golem from 20 blocks.** *Expect:* none of them is hurt.
+
+## 55. A space suit gives air (2.0.19) `[FIX]`
+- [ ] **In survival, put on a whole Ad Astra space suit with oxygen in its tank and `/tp ~ 600 ~` in the overworld (or ride an Ad Astra rocket up to its planet screen).** *Expect:* no bubbles lost, no blackout or muffled sound, no "suffocated in the thin air"; the suit's oxygen goes down slowly (a tenth of the space suit's tank a minute).
+- [ ] **The same with the tank empty, with one piece off, and with no suit.** *Expect:* the bubbles drain and you suffocate as before.
+- [ ] **VS Genesis' space suit (no tank) at y 600, and in the Great Unknown.** *Expect:* no air lost, no freezing.
+- [ ] **Stand at the bottom of deep water (70 blocks or more) in a whole suit with oxygen, for longer than a breath lasts.** *Expect:* the bubbles stay full on screen; below 95 blocks the pressure still hurts.
+- [ ] **In space with an Ad Astra suit whose tank is empty.** *Expect:* you suffocate; you do not freeze.
+- [ ] **`spaceSuitsGiveAir = false` in `fullstop-server.toml`.** *Expect:* the thin air drains a suited player again; space still spares a whole suit.
+
+## 56. A teleport is no fly-by (2.0.20) `[FIX]`
+
+- [ ] **A tamed wolf, standing (not sitting), then walk or fly 20 blocks or more away so it teleports to you; do it a few times from different sides.** *Expect:* the view never tilts when the wolf arrives.
+- [ ] **An enderman teleporting near you, `/tp` a mob past you, eat a chorus fruit or throw an ender pearl beside a mob.** *Expect:* no tilt.
+- [ ] **An arrow shot past you within a few blocks, from in front and from behind, and a fast minecart or a ship passing.** *Expect:* the view still rolls a little toward the side it passed, once.

@@ -4,6 +4,7 @@ import net.camacraft.camafy.compat.gravity.Gravity;
 import net.camacraft.camafy.physics.PhysicsAspect;
 import net.camacraft.fullstop.FullStopConfig;
 import net.camacraft.fullstop.common.capability.FullStopCapability;
+import net.camacraft.fullstop.common.physics.rules.AirlessLife;
 import net.camacraft.fullstop.common.physics.rules.PhysicsClaims;
 import net.camacraft.fullstop.common.registry.ModAttributes;
 import net.camacraft.fullstop.common.registry.ModEffects;
@@ -35,20 +36,54 @@ public class PressureHandler {
         // another mod owns it (MKW racers on tracks above the thin-air line).
         if (PhysicsClaims.cachedHandsOff(living, PhysicsAspect.ENVIRONMENT)) return;
 
-        boolean vacuum = inVacuum(living);
-        handleAltitude(living, vacuum);
-        handleDepth(living);
-        if (vacuum) handleVacuumCold(living);
+        boolean airless = airless(living);
+        Suit suit = new Suit(living);
+        // What belongs in a vacuum is left alone by it (AirlessLife: what does not breathe, what another mod lists as
+        // living there, what the airless place spawned itself): asked only where there is nothing to breathe.
+        boolean noAirNeeded = airless && !(living instanceof Player) && AirlessLife.needsNoAir(living);
+        // A whole space suit keeps a vacuum out: no suffocation while it gives air, no freezing at all.
+        handleAltitude(living, airless && !noAirNeeded, suit);
+        handleDepth(living, suit);
+        if (airless && !net.camacraft.camafy.compat.space.SpaceSuits.sealed(living)
+                && !(!(living instanceof Player) && AirlessLife.bearsTheCold(living))) handleVacuumCold(living);
     }
 
     /**
      * Whether {@code living} has nothing to breathe here (Camafy's {@code Air.breathable} at its eyes: VS Genesis's space,
-     * Ad Astra's orbits and airless worlds, outside an oxygen bubble) and isn't sealed in a whole space suit.
+     * Ad Astra's orbits and airless worlds, outside an oxygen bubble), whatever it wears.
      */
-    private static boolean inVacuum(LivingEntity living) {
+    private static boolean airless(LivingEntity living) {
         if (!FullStopConfig.SERVER.vacuumSuffocation.get() && !FullStopConfig.SERVER.vacuumFreezing.get()) return false;
-        if (net.camacraft.camafy.compat.space.SpaceSuits.sealed(living)) return false;
         return !net.camacraft.camafy.compat.space.Air.breathable(living.level(), net.minecraft.core.BlockPos.containing(living.getEyePosition()));
+    }
+
+    /**
+     * Whether {@code living}'s space suit is a supply of air this tick (Camafy's {@code SpaceSuits.suppliesAir}: a whole
+     * suit, and an Ad Astra suit's tank not empty), asked once a tick and only where some air would be lost.
+     * {@code spaceSuitsGiveAir} off: only a vacuum is kept out, by any whole suit (the rule before 2.0.19).
+     */
+    private static final class Suit {
+        private final LivingEntity living;
+        private Boolean air;
+
+        Suit(LivingEntity living) {
+            this.living = living;
+        }
+
+        /** The suit keeps a vacuum out. */
+        boolean givesAir() {
+            if (air == null) {
+                air = FullStopConfig.SERVER.spaceSuitsGiveAir.get()
+                        ? net.camacraft.camafy.compat.space.SpaceSuits.suppliesAir(living)
+                        : net.camacraft.camafy.compat.space.SpaceSuits.sealed(living);
+            }
+            return air;
+        }
+
+        /** The suit keeps thin air and deep water out too ({@code spaceSuitsGiveAir}). */
+        boolean givesAirEverywhere() {
+            return FullStopConfig.SERVER.spaceSuitsGiveAir.get() && givesAir();
+        }
     }
 
     /**
@@ -78,9 +113,10 @@ public class PressureHandler {
      */
     private static final double MAX_EXTRA_AIR_LOSS_PER_TICK = 6.0;
 
-    private static void handleAltitude(LivingEntity living, boolean inVacuum) {
-        // vacuum: nothing to breathe at any height (vacuumSuffocation), the thin-air drain at its top rate
-        boolean vacuum = inVacuum && FullStopConfig.SERVER.vacuumSuffocation.get();
+    private static void handleAltitude(LivingEntity living, boolean airless, Suit suit) {
+        // vacuum: nothing to breathe at any height (vacuumSuffocation), the thin-air drain at its top rate, unless the
+        // suit gives air
+        boolean vacuum = airless && FullStopConfig.SERVER.vacuumSuffocation.get() && !suit.givesAir();
         if (!(living instanceof Player) && !(vacuum ? FullStopConfig.SERVER.vacuumAffectsMobs.get()
                 : FullStopConfig.SERVER.altitudePressureAffectsMobs.get())) return;
 
@@ -88,11 +124,23 @@ public class PressureHandler {
         // Only where the sky thins with height (highAltitudeDimensions: the overworld). VS Genesis's space, the
         // Nether, the End and modded worlds have their own air, whatever their Y (space has none: the vacuum above).
         boolean inThinAir = vacuum || living.getY() > altitudeStart && !living.isUnderWater() && thinAirDimension(living.level());
+        // a mob that needs no air (a golem, a summoned sword) is at home in thin air as in none
+        if (inThinAir && !vacuum && !(living instanceof Player) && AirlessLife.needsNoAir(living)) inThinAir = false;
 
         // Acclimation is to thin air what Water Breathing is to water: no drain,
         // and no exposure build-up while it holds. Not in vacuum: there is nothing to acclimate to.
         boolean acclimated = !vacuum && living.hasEffect(ModEffects.ACCLIMATION.get());
-        boolean suffering = inThinAir && !acclimated;
+        // A space suit that gives air is breathed from, in thin air as in a vacuum: no drain, no exposure, and its tank
+        // (Ad Astra's) is drawn on at Ad Astra's own rate (Camafy's SpaceSuits.breathe; nothing more where Ad Astra draws).
+        boolean suited = false;
+        if (inThinAir && !acclimated && suit.givesAirEverywhere()) {
+            suited = true;
+            net.camacraft.camafy.compat.space.SpaceSuits.breathe(living);
+        } else if (!inThinAir && airless && FullStopConfig.SERVER.vacuumSuffocation.get() && suit.givesAirEverywhere()) {
+            // in a vacuum the suit keeps out: breathed from all the same
+            net.camacraft.camafy.compat.space.SpaceSuits.breathe(living);
+        }
+        boolean suffering = inThinAir && !acclimated && !suited;
 
         // The exposure clock (in the capability) ramps the drain in over several
         // seconds: entering thin air pops bubbles slowly at first — reduced
@@ -209,7 +257,7 @@ public class PressureHandler {
         return reading.depth() * gravity * (byWeight ? reading.relativeDensity() : 1.0);
     }
 
-    private static void handleDepth(LivingEntity living) {
+    private static void handleDepth(LivingEntity living, Suit suit) {
         // only in a liquid the body can drown in (water for all but water breathers, a mod's liquid by its own rule;
         // not lava)
         net.minecraftforge.fluids.FluidType eyes = living.getEyeInFluidType();
@@ -219,14 +267,16 @@ public class PressureHandler {
         // drowning — Water Breathing, Conduit Power, and Respiration previously
         // bypassed it entirely because setAirSupply is written directly.
         if (living.hasEffect(MobEffects.WATER_BREATHING) || living.hasEffect(MobEffects.CONDUIT_POWER)) return;
-        if (respirationSpares(living)) return;
+        // A space suit that gives air spares the faster loss of air (it is breathed from, not the water), but not the
+        // pressure: it holds air in against a vacuum, it is no hull against the weight of the deep.
+        boolean respired = respirationSpares(living);
 
         // How deep is the liquid over the body, not where in the world the body is: a pool three blocks deep at the
         // bottom of a flat world presses no more than one on a mountain.
         double overhead = waterOverhead(living);
         if (overhead <= 0.0) return;
 
-        if (overhead >= deepWaterDepth()) {
+        if (!respired && overhead >= deepWaterDepth() && !suit.givesAirEverywhere()) {
             // Config-named "multiplier" but applied as extra air lost per tick on
             // top of vanilla drowning from the start depth down.
             int extraAirLossPerTick = (int) (double) FullStopConfig.SERVER.deepWaterAirLossMultiplier.get();
@@ -236,7 +286,7 @@ public class PressureHandler {
             if (air > -19) living.setAirSupply(Math.max(air - extraAirLossPerTick, -19));
         }
 
-        if (overhead >= pressureDamageDepth()) {
+        if (!respired && overhead >= pressureDamageDepth()) {
             int tickRate = FullStopConfig.SERVER.pressureDamageTickRate.get();
             if (living.tickCount % tickRate == 0) {
                 float damage = FullStopConfig.SERVER.pressureDamageAmount.get().floatValue();

@@ -22,11 +22,20 @@ public class VelocityMath {
         return net.camacraft.camafy.compat.scale.EntityScale.realVelocity(entity, Gravity.getWorldVelocity(entity, FullStopCapability.currentFrame(entity))).scale(20);
     }
 
+    /** The attacker's velocity as the approach speed counts it (a projectile's scaled by projectileMultiplier), m/s. */
+    private static Vec3 attackerVelocity(Entity attacker) {
+        return attacker instanceof Projectile projectile
+                ? entityVelocity(projectile).subtract(entityVelocity(projectile).scale(SERVER.projectileMultiplier.get()))
+                : entityVelocity(attacker);
+    }
+
+    /** The attacker's motion seen from the target (m/s, world axes): the side a speed-scaled hit comes from. */
+    public static Vec3 relativeVelocity(Entity attacker, Entity target) {
+        return attackerVelocity(attacker).subtract(entityVelocity(target));
+    }
+
     public static double calculateApproachVelocity(Entity attacker, Entity target) {
-        Vec3 attackerVelocity =
-                attacker instanceof Projectile projectile
-                        ? entityVelocity(projectile).subtract(entityVelocity(projectile).scale(SERVER.projectileMultiplier.get()))
-                        : entityVelocity(attacker);
+        Vec3 attackerVelocity = attackerVelocity(attacker);
         Vec3 targetVelocity = entityVelocity(target);
 
         if (attackerVelocity.length() == 0 && targetVelocity.length() == 0) {

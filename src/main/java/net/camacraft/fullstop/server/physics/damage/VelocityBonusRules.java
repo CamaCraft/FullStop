@@ -34,7 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>a hit the attacker landed beyond its reach (a hitscan gun of any mod, a warden's boom): the attacker's body never
  *   met the victim, so its speed isn't part of the blow.</li>
  * </ul>
- * FullStop's armor layers (dampening, Kinetic Protection, Reflective) still apply to these hits.
+ * FullStop's armor layers Kinetic Dampening and Reflective still apply to these hits; Kinetic Protection softens only the speed
+ * part of a hit (none here), and a mace smash's fall bonus ({@code TrialsMace}).
  */
 public final class VelocityBonusRules {
     public static final TagKey<Item> OWN_VELOCITY_WEAPONS =

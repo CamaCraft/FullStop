@@ -626,6 +626,17 @@ public final class BodyCollisions {
      */
     private static boolean ride(ServerLevel level, Contact c, Body upper, Body lower, Vec3 up, EntityRiding.Rules riding) {
         if (!riding.mayRide(upper.root) || !riding.mounts(c.closing())) return false;
+        // A mount takes a landing (2.0.18). The lander itself comes down at a mount's speed: a mob that jumps, flies or is
+        // thrown up under a body standing still closes just as fast, and is no landing.
+        // (the system property fullstop.riding.anyContactMounts is a test switch that puts 2.0.17's rule back, for the game
+        // tests' controls; nothing sets it in play)
+        boolean landingsOnly = !Boolean.getBoolean("fullstop.riding.anyContactMounts");
+        if (landingsOnly && -upper.velocity.dot(up) < riding.minSpeed()) return false;
+        // And it comes down on the other's top: where they touch, its feet are no lower than the middle of what it lands
+        // on. Two bodies that already overlapped (mobs aren't solid) meet "end to end" whenever they overlap least that
+        // way, with the higher centre on top: a flyer hovering inside a player's body, or a low wide mob a player stands
+        // in, was under a player who only landed a hop on the ground beside it.
+        if (landingsOnly && !landsOnTop(c, upper, lower, up)) return false;
         // Stomp boots come down on it instead when the landing would hurt (a gentler hop still rides)
         if (net.camacraft.fullstop.server.physics.damage.Stomp.stompsInsteadOfRiding(upper.root, c.closing())) return false;
         if (!EntityRiding.mount(upper.root, lower.root, upper.kg, lower.kg)) return false;
@@ -639,6 +650,18 @@ public final class BodyCollisions {
                     upper.root.getName().getString(), lower.root.getName().getString(), fmt(c.closing()), fmt(upper.kg), fmt(lower.kg));
         }
         return true;
+    }
+
+    /**
+     * Whether, where the two touch, the lowest point of {@code upper} along {@code up} is at or above the middle of
+     * {@code lower}: it stands on the other's upper half, not in it.
+     */
+    private static boolean landsOnTop(Contact c, Body upper, Body lower, Vec3 up) {
+        AABB top = upper.startBox().move(upper.move.scale(c.t()));
+        AABB under = lower.startBox().move(lower.move.scale(c.t()));
+        double feet = (up.x > 0.0 ? top.minX : top.maxX) * up.x + (up.y > 0.0 ? top.minY : top.maxY) * up.y
+                + (up.z > 0.0 ? top.minZ : top.maxZ) * up.z;
+        return feet >= under.getCenter().dot(up) - 1.0e-6;
     }
 
     /** A falling slime or honey block in flight. */

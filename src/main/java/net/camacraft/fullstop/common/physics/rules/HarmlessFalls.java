@@ -3,6 +3,7 @@ package net.camacraft.fullstop.common.physics.rules;
 import net.camacraft.fullstop.FullStopConfig;
 import net.camacraft.fullstop.common.capability.FallCushion;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +19,12 @@ import net.minecraft.world.entity.player.Player;
  * .isLimboDimension}: the level's key is {@code dimdoors:limbo}), so vanilla's fall never hurts a player there. Full
  * Stop's landing of a player in that world deals nothing now, as vanilla's would; side and ceiling impacts still hurt,
  * and mobs (which DimDoors leaves to vanilla's fall damage) land as anywhere.</p>
+ *
+ * <p><b>Vanilla's fall immunity</b> ({@code vanillaFallImmunityHonoured}, 2.0.19). Vanilla spares every type in the entity
+ * tag {@code minecraft:fall_damage_immune} its fall damage (the bat, the bee, the blaze, the chicken, the golems and the
+ * rest), and mods put their own there (Spelunkery's dust bunny, Cataclysm's bosses, the Aether's moas and whirlwinds,
+ * Twilight Forest's ravens and ice cores: 80 types in the main pack). Full Stop's landing of such a body deals nothing
+ * now, as vanilla's would; side and ceiling impacts still hurt it unless it is {@code fullstop:kinetic_immune} too.</p>
  *
  * <p><b>A negative fall distance</b> ({@code fallCushionsHonoured}). Vanilla only ever adds to a body's fall distance as
  * it drops and resets it to 0, so a negative one is a mod's cushion: the next that many blocks of fall don't count, and
@@ -72,12 +79,14 @@ public final class HarmlessFalls {
     }
 
     /**
-     * Whether this tick's landing (a {@code FullStopCapability.isFall()} fall) is one another mod has made harmless: a
-     * player in DimDoors' Limbo, or a living body landing on a mod's fall cushion.
+     * Whether this tick's landing (a {@code FullStopCapability.isFall()} fall) is one another mod has made harmless: a type
+     * vanilla or a mod lists as immune to fall damage, a player in DimDoors' Limbo, or a living body landing on a mod's
+     * fall cushion.
      */
     public static boolean spared(Entity entity) {
         if (!FullStopConfig.SERVER_SPEC.isLoaded()) return false;
         if (entity.getType().is(FullStopTags.FALL_DAMAGE_IMMUNE)) return true;
+        if (FullStopConfig.SERVER.vanillaFallImmunityHonoured.get() && entity.getType().is(EntityTypeTags.FALL_DAMAGE_IMMUNE)) return true;
         if (entity instanceof Player && inLimbo(entity) && FullStopConfig.SERVER.limboLandingsHarmless.get()) return true;
         return entity instanceof LivingEntity && FullStopConfig.SERVER.fallCushionsHonoured.get() && cushioned(entity);
     }

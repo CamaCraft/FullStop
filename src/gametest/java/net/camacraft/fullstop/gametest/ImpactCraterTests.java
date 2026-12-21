@@ -109,9 +109,63 @@ public final class ImpactCraterTests {
                 .thenSucceed();
     }
 
+    /**
+     * A boss keeps its arena (2.0.21, {@code bossesKeepTheirArenas}): an elder guardian (two blocks wide, in
+     * {@code #fullstop:arena_bosses}) dropped 30 blocks leaves the dirt whole and is not hurt by the landing; the same drop
+     * with the rule off digs, as any wide body's does. One test for both, so the switch is never off beside another test.
+     */
+    @GameTest(template = FLAT, batch = BATCH, timeoutTicks = TIMEOUT)
+    public static void aBossDroppedThirtyBlocksKeepsTheGroundWholeAndTakesNoHurt(GameTestHelper helper) {
+        BlockPos o = lane(helper, 2);
+        BlockPos o2 = lane(helper, 3);
+        ServerLevel level = helper.getLevel();
+        Pad pad = new Pad(level, o);
+        Pad pad2 = new Pad(level, o2);
+        LivingEntity[] body = new LivingEntity[2];
+        boolean before = net.camacraft.fullstop.FullStopConfig.SERVER.bossesKeepTheirArenas.get();
+        whenTicking(helper, o)
+                .thenExecute(() -> {
+                    net.camacraft.fullstop.FullStopConfig.SERVER.bossesKeepTheirArenas.set(true);
+                    body[0] = elderGuardian(level, air(o, 0.0, PAD_TOP + 1 + DROP, 0.0));
+                    helper.assertTrue(net.camacraft.fullstop.common.physics.rules.Bosses.isBoss(body[0]), "the elder guardian is not judged a boss");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(landed(body[0], o), "the boss is still falling"))
+                .thenExecuteAfter(20, () -> {
+                    LivingEntity boss = body[0];
+                    report("an elder guardian dropped 30 blocks onto dirt, bosses keep their arenas", String.format(Locale.ROOT,
+                            "mass %.1f units, %d dirt blocks gone, health %.1f of %.1f; crater: %s",
+                            EntityStackUtils.getEntityMass(boss), pad.missing(), boss.getHealth(), boss.getMaxHealth(), describe(KineticBlockInteractions.lastCrater(boss))));
+                    helper.assertTrue(pad.missing() == 0, "the boss's landing broke " + pad.missing() + " dirt blocks");
+                    // (the game caps health at 1024: the rig's 10000 is that)
+                    helper.assertTrue(boss.getHealth() >= boss.getMaxHealth(), "the boss's own landing hurt it: health " + boss.getHealth() + " of " + boss.getMaxHealth());
+                    boss.discard();
+                })
+                .thenExecute(() -> {
+                    net.camacraft.fullstop.FullStopConfig.SERVER.bossesKeepTheirArenas.set(false);
+                    body[1] = elderGuardian(level, air(o2, 0.0, PAD_TOP + 1 + DROP, 0.0));
+                })
+                .thenWaitUntil(() -> helper.assertTrue(landed(body[1], o2), "the second boss is still falling"))
+                .thenExecuteAfter(20, () -> {
+                    LivingEntity boss = body[1];
+                    int missing = pad2.missing();
+                    net.camacraft.fullstop.FullStopConfig.SERVER.bossesKeepTheirArenas.set(before);
+                    report("an elder guardian dropped 30 blocks onto dirt, the rule off", String.format(Locale.ROOT,
+                            "%d dirt blocks gone, health %.1f of %.1f; crater: %s", missing, boss.getHealth(), boss.getMaxHealth(), describe(KineticBlockInteractions.lastCrater(boss))));
+                    helper.assertTrue(missing > 0, "with the rule off the boss's landing broke nothing: the test proves nothing");
+                    boss.discard();
+                })
+                .thenSucceed();
+    }
+
     // ------------------------------------------------------------------
     // Rigs
     // ------------------------------------------------------------------
+
+    private static LivingEntity elderGuardian(ServerLevel level, Vec3 at) {
+        Mob guardian = EntityType.ELDER_GUARDIAN.create(level);
+        if (guardian == null) throw new IllegalStateException("no elder guardian");
+        return drop(level, guardian, at);
+    }
 
     /** A lane of its own for each test, clear of the other tests' lanes. */
     private static BlockPos lane(GameTestHelper helper, int lane) {

@@ -82,6 +82,10 @@ public class FullStop
         MinecraftForge.EVENT_BUS.register(net.camacraft.fullstop.advancement.AdvancementEvents.class);
         MinecraftForge.EVENT_BUS.register(GravityBlockHandler.class);
         MinecraftForge.EVENT_BUS.register(PressureHandler.class);
+        // what an airless place spawns itself belongs there (AirlessLife)
+        MinecraftForge.EVENT_BUS.register(net.camacraft.fullstop.common.physics.rules.AirlessLife.class);
+        // what a match can switch off of Full Stop (MatchSwitches): the rules' names, the client's refusals
+        net.camacraft.fullstop.common.physics.rules.MatchSwitches.init();
         MinecraftForge.EVENT_BUS.register(BlockPhasing.class);
         MinecraftForge.EVENT_BUS.register(FullStopCapability.class);
         MinecraftForge.EVENT_BUS.register(CancelEvents.class);

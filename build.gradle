@@ -173,6 +173,11 @@ repositories {
         content { includeGroup 'com.tterrag.registrate' }
     }
 
+    // Simple Voice Chat's plugin API (common/compat/voicechat: the blackout's muffle on voices)
+    maven {
+        url = 'https://maven.maxhenkel.de/repository/public'
+        content { includeGroup 'de.maxhenkel.voicechat' }
+    }
     // CurseMaven + Modrinth Maven for runtime test mods
     maven { url = "https://cursemaven.com" }
     maven { url = "https://api.modrinth.com/maven" }
@@ -240,6 +245,32 @@ dependencies {
         runtimeOnly fg.deobf("dev.engine-room.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}") { transitive = false }
         runtimeOnly fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
     }
+
+    // -------------------------
+    // Simple Voice Chat (optional: the blackout's muffle on the voices a player hears)
+    // -------------------------
+    // Only common/compat/voicechat/impl names its classes; Simple Voice Chat finds the plugin by its annotation and is
+    // the only thing that loads it. Never bundled, never a runtime dependency.
+    compileOnly 'de.maxhenkel.voicechat:voicechat-api:2.6.20'
+
+    // -------------------------
+    // Open Parties and Claims (optional: a claim spares its owner's and party's own impacts, with a player config option
+    // of its own). Only common/compat/opac names its classes; the mixin that adds the option is @Pseudo and idle without
+    // the mod. Never bundled, never a runtime dependency. (0.33.0 to compile; the pack runs 0.34.1, same API.)
+    // -------------------------
+    compileOnly fg.deobf("maven.modrinth:open-parties-and-claims:Ec8wDd9H") { transitive = false }
+
+    // -------------------------
+    // Trials Chambers (backport, the pack's mace): -PmaceTests puts it on the gametest runtime (Kinetic Protection
+    // against a smash, MaceSmashTests). Nothing of it is a build dependency: compat/trials finds it by name.
+    // -------------------------
+    if (project.hasProperty('maceTests')) {
+        runtimeOnly fg.deobf("curse.maven:trials-chambers-backport-1395592:7280470")
+    }
+
+    // The voice low-pass is plain Java and has unit tests (gradlew test).
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // -------------------------
     // Other Mods (compat testing only)
@@ -342,6 +373,11 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; showStandardStreams = true }
 }
 
 // A game test run starts from an empty, flat world: tests build (and crash ships into) terrain

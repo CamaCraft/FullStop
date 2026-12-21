@@ -6,10 +6,12 @@ import net.camacraft.fullstop.FullStop;
 import net.camacraft.fullstop.FullStopConfig;
 import net.camacraft.fullstop.client.render.OxygenBlackout;
 import net.camacraft.fullstop.common.capability.FullStopCapability;
+import net.camacraft.fullstop.common.compat.voicechat.VoiceMuffle;
 import net.camacraft.fullstop.common.physics.rules.GForceThresholds;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -19,7 +21,10 @@ import net.minecraftforge.fml.common.Mod;
  * cutoff eases toward the stronger of the two effects. The OpenAL side (the
  * EFX filter, attaching it to every playing and starting source on the sound
  * thread, surviving sound-engine reloads) is Camafy's {@link AudioEffects};
- * this class only decides how muffled things should be.
+ * this class only decides how muffled things should be. Simple Voice Chat plays
+ * voices through OpenAL sources of its own, so the same cutoff goes to
+ * {@link VoiceMuffle}, which filters the voices' samples the same way
+ * ({@code voiceChatMuffle}).
  */
 @Mod.EventBusSubscriber(modid = FullStop.MODID, value = Dist.CLIENT)
 public class AudioFilterManager {
@@ -38,6 +43,7 @@ public class AudioFilterManager {
                 || !FullStopConfig.SERVER_SPEC.isLoaded()) {
             currentCutoff = 1.0f;
             AudioEffects.clear(MUFFLE);
+            VoiceMuffle.setTarget(1.0f);
             return;
         }
 
@@ -81,5 +87,14 @@ public class AudioFilterManager {
         } else {
             AudioEffects.setLowPassCutoff(MUFFLE, currentCutoff);
         }
+        // The voices heard through Simple Voice Chat get the same muffle (its own OpenAL sources, which Camafy's
+        // filter never reaches): Full Stop's voice plugin filters their samples to this cutoff.
+        VoiceMuffle.setTarget(FullStopConfig.CLIENT.voiceChatMuffle.get() ? currentCutoff : 1.0f);
+    }
+
+    @SubscribeEvent
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        currentCutoff = 1.0f;
+        VoiceMuffle.reset();
     }
 }

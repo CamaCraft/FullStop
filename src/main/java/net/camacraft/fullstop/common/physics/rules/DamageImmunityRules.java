@@ -37,7 +37,9 @@ public class DamageImmunityRules {
 
         // Bosses, flying mobs, agile mobs, soft bodies — data-driven so packs can
         // extend it (data/fullstop/tags/entity_types/kinetic_immune.json).
-        return living.getType().is(FullStopTags.KINETIC_IMMUNE);
+        if (living.getType().is(FullStopTags.KINETIC_IMMUNE)) return true;
+        // a boss's own leaps, slams and charges never hurt it (Bosses, bossesKeepTheirArenas)
+        return Bosses.keepsArena(living);
     }
 
     public static boolean unphysable(Entity entity) {

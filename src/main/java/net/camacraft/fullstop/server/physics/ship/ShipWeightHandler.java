@@ -91,6 +91,33 @@ public final class ShipWeightHandler {
      */
     private static final Map<Long, double[]> LAST = new java.util.concurrent.ConcurrentHashMap<>();
 
+    /**
+     * Game ticks a rider weighed on a ship keeps weighing on it while a standing test fails and it is still aboard and on
+     * the deck. A player's ground flag on the server goes off for single ticks while they stand on a ship (31 times in 13
+     * seconds on a Trackwork car; the ship's blocks under them and VS's stand never failed), so their weight went 735 N,
+     * 0, 735 N and two players' weights flickered each on its own.
+     */
+    static final int HOLD_TICKS = 3;
+
+    /** How far (blocks) a held rider may have risen along its up from where the deck carried it since it last weighed. */
+    private static final double HOLD_MAX_RISE = 0.15;
+
+    /** Each rider's last weighing that passed the standing tests. */
+    private static final Map<Entity, Weighed> WEIGHED = new WeakHashMap<>();
+
+    /** Each living body's last jump (game tick), from {@link LivingEvent.LivingJumpEvent}: a jumper is never held. */
+    private static final Map<Entity, Long> JUMPED = new WeakHashMap<>();
+
+    /** See {@link #riderDrops()}. */
+    private static final long[] RIDER_DROPS = new long[5];
+
+    /** {@code -Dfullstop.shipWeightHold=false}: a rider stops weighing the tick a standing test fails, as before 2.0.19. */
+    private static volatile boolean holdOff = "false".equalsIgnoreCase(System.getProperty("fullstop.shipWeightHold"));
+
+    /** A rider's weighing: the ship, the game tick and where its feet were in ship space. */
+    private record Weighed(long shipId, long tick, Vec3 shipFeet) {
+    }
+
     private ShipWeightHandler() {
     }
 
@@ -141,11 +168,17 @@ public final class ShipWeightHandler {
                 previousVy = trackVertical(entity, now);
             }
 
-            if (!entity.onGround() || weighed.contains(entity.getId())) continue;
+            if (weighed.contains(entity.getId())) continue;
+            boolean ground = entity.onGround();
             // On THIS ship: a block of it right under the feet, or VS carrying the entity with it
             // (a Gravity Unbound hull walker stands on a wall, which the world-down probe misses).
-            if (!ship.isUnderfoot(entity) && !ship.equals(ShipEntities.standingOn(entity, 2))) continue;
+            boolean stands = ground && (ship.isUnderfoot(entity) || ship.equals(ShipEntities.standingOn(entity, 2)));
+            if (!stands && !holds(entity, ship, ground, now, gravityFields)) continue;
             weighed.add(entity.getId());
+            if (stands) {
+                Vec3 feet = ship.toShip(entity.position());
+                if (feet != null) WEIGHED.put(entity, new Weighed(ship.id(), now, feet));
+            }
             // Held down by a gravity field on the ship itself (Gravity Unbound's plating on it): its weight is the ship
             // pulling on it and it pressing back - the ship's own business, as the crew of a ship in space weigh
             // nothing to it. Counted, a ship in zero gravity drove itself along with whoever stood on its plating.
@@ -168,7 +201,7 @@ public final class ShipWeightHandler {
 
             // A self-tracked landing: its momentum goes into the deck (two-body: never harder than
             // the lander was moving), unless the ship itself just threw it.
-            if (selfTracked && landings && previousVy < -LANDING_MIN_FALL_BPT) {
+            if (stands && selfTracked && landings && previousVy < -LANDING_MIN_FALL_BPT) {
                 FullStopCapability cap = FullStopCapability.grabCapability(entity);
                 if (cap == null || !cap.isShipFeedbackBlocked(ship.id(), now)) {
                     double impactSpeed = Units.bptToMps(-previousVy);
@@ -218,6 +251,49 @@ public final class ShipWeightHandler {
             if (centre != null && force.worldPoint() != null) torque = torque.add(force.worldPoint().subtract(centre).cross(force.force()));
         }
         LAST.put(ship.id(), new double[]{newtons, torque.length(), now});
+    }
+
+    /**
+     * Whether a rider that fails a standing test this tick still weighs on {@code ship}: it passed them on this ship within
+     * {@link #HOLD_TICKS} ticks, hasn't jumped since, is aboard ({@link ShipEntities#isAboard}) and hasn't risen off the
+     * deck (no more than {@link #HOLD_MAX_RISE} along its up from where the deck carried its feet).
+     */
+    private static boolean holds(Entity entity, ShipRef ship, boolean ground, long now, boolean gravityFields) {
+        Weighed last = WEIGHED.get(entity);
+        if (last == null || last.shipId() != ship.id() || now - last.tick() > HOLD_TICKS) return false;
+        if (!ground) RIDER_DROPS[0]++;
+        if (!ship.isUnderfoot(entity)) RIDER_DROPS[1]++;
+        if (!ship.equals(ShipEntities.standingOn(entity, 2))) RIDER_DROPS[2]++;
+        Long jumped = JUMPED.get(entity);
+        boolean held = !holdOff
+                && (jumped == null || jumped < last.tick())
+                && ShipEntities.isAboard(entity, ship, HOLD_TICKS)
+                && rise(entity, ship, last, gravityFields) <= HOLD_MAX_RISE;
+        RIDER_DROPS[held ? 3 : 4]++;
+        return held;
+    }
+
+    /** How far (blocks) the rider is above where the deck has carried its feet since {@code last}, along its up. */
+    private static double rise(Entity entity, ShipRef ship, Weighed last, boolean gravityFields) {
+        Vec3 carried = ship.toWorld(last.shipFeet());
+        if (carried == null) return Double.POSITIVE_INFINITY;
+        Vec3 down = gravityFields ? Gravity.pullDirection(entity) : GravityFrame.WORLD_UP.scale(-1);
+        return -entity.position().subtract(carried).dot(down);
+    }
+
+    /**
+     * For the tests and the pack harness: of the riders that passed the standing tests on a ship within {@link #HOLD_TICKS}
+     * ticks and failed them on a later tick, how many times {the ground flag was off, no block of the ship was under the
+     * feet, VS's record of the stand had lapsed, the rider was held, the rider was let go}. Counted since the server
+     * started; the first three overlap.
+     */
+    public static long[] riderDrops() {
+        return RIDER_DROPS.clone();
+    }
+
+    /** Turns the hold off (true) or back on, for a run (the harness's A/B; {@code -Dfullstop.shipWeightHold=false} at start). */
+    public static void forceHoldOff(boolean off) {
+        holdOff = off;
     }
 
     /**
@@ -314,6 +390,7 @@ public final class ShipWeightHandler {
     public static void onLivingJump(LivingEvent.LivingJumpEvent event) {
         LivingEntity entity = event.getEntity();
         if (!(entity.level() instanceof ServerLevel level)) return;
+        JUMPED.put(entity, level.getGameTime());
         if (!ShipCompat.weightActive() || !SERVER.enableJumpImpulse.get()) return;
         if (!SERVER.includePlayers.get() && entity instanceof Player) return;
 
