@@ -118,6 +118,8 @@ public class FullStopConfig {
         public final ForgeConfigSpec.BooleanValue enablePressureSimulation;
         public final ForgeConfigSpec.BooleanValue altitudePressureAffectsMobs;
         public final ForgeConfigSpec.IntValue highAltitudeStartLevel;
+        public final ForgeConfigSpec.IntValue highAltitudeTopLevel;
+        public final ForgeConfigSpec.IntValue highAltitudeStartSeconds;
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> highAltitudeDimensions;
         public final ForgeConfigSpec.DoubleValue highAltitudeAirLossRate;
         public final ForgeConfigSpec.BooleanValue vacuumSuffocation;
@@ -249,6 +251,8 @@ public class FullStopConfig {
         public final ForgeConfigSpec.BooleanValue deckMomentumSeated;
         public final ForgeConfigSpec.BooleanValue releaseLeavingRiders;
         public final ForgeConfigSpec.BooleanValue relandingTakesDeckMotionOut;
+        public final ForgeConfigSpec.BooleanValue jumpsRideTheDeck;
+        public final ForgeConfigSpec.DoubleValue deckWind;
 
         // Entity Collisions (BodyCollisions)
         public final ForgeConfigSpec.BooleanValue enableEntityCollisions;
@@ -960,6 +964,21 @@ public class FullStopConfig {
                     .translation(key("highAltitudeStartLevel"))
                     .defineInRange("highAltitudeStartLevel", 200, -64, 320);
 
+            this.highAltitudeTopLevel = builder
+                    .comment("The Y-level where no air is left and it runs out as fast as in a vacuum (a full bar in 2.5 seconds). Between",
+                            "the start level and here it runs out faster the higher you are: the same share faster for every block up.",
+                            "2048 is where VS Genesis hands a traveller to space.")
+                    .translation(key("highAltitudeTopLevel"))
+                    .comment("Default: 2048")
+                    .defineInRange("highAltitudeTopLevel", 2048, -64, 100000);
+
+            this.highAltitudeStartSeconds = builder
+                    .comment("How long a full bar of air lasts just above the start level, in seconds. With the defaults: 180 at Y 200,",
+                            "136 at 320, 90 at 500, 28 at 1000, 9 at 1500.")
+                    .translation(key("highAltitudeStartSeconds"))
+                    .comment("Default: 180")
+                    .defineInRange("highAltitudeStartSeconds", 180, 3, 3600);
+
             this.highAltitudeDimensions = builder
                     .comment("The dimensions whose air thins with height: dimension ids, ids with * wildcards (\"multiworld:*\"),",
                             "\"type:<dimension type>\" or \"kind:<overworld|nether|end|other>\" (Camafy's Dimensions: kind:overworld is",
@@ -972,7 +991,7 @@ public class FullStopConfig {
                             o -> o instanceof String s && net.camacraft.camafy.world.Dimensions.invalidEntries(List.of(s)).isEmpty());
 
             this.highAltitudeAirLossRate = builder
-                    .comment("Multiplier for air loss rate at high altitudes. Higher is faster.")
+                    .comment("Multiplier for air loss rate at high altitudes. Higher is faster: 0.5 is the times given above, 1.0 twice as fast, 0 off.")
                     .translation(key("highAltitudeAirLossRate"))
                     .defineInRange("highAltitudeAirLossRate", 0.5, 0.0, 10.0);
 
@@ -1795,7 +1814,8 @@ public class FullStopConfig {
                             "seated riders (see deckMomentumSeated), creative-flying players, NoAI mobs, fullstop:physics_blacklist",
                             "entities, and bodies another mod moves (a grappling player) unless it takes the change through Camafy's",
                             "Impulses (a free-roaming MKW kart does). A thrown rider pushes the ship that threw it no more until it has",
-                            "settled, and a deck never throws the rider it has just collided with.")
+                            "settled, and a deck never throws the rider it has just collided with. A rider with a wall of the ship right",
+                            "beside it, where it would be thrown, is taken along by that wall instead, and hurt only by a crash.")
                     .translation(key("deckMomentum"))
                     .comment("Default: true")
                     .define("deckMomentum", true);
@@ -1849,6 +1869,25 @@ public class FullStopConfig {
                     .translation(key("relandingTakesDeckMotionOut"))
                     .comment("Default: true")
                     .define("relandingTakesDeckMotionOut", true);
+
+            this.jumpsRideTheDeck = builder
+                    .comment("A player jumping over a ship's deck (or stepping down on it) stays in the deck's frame while a block of the",
+                            "ship is within two blocks under it, so the jump looks as smooth as one on the ground at any speed.",
+                            "Inside the ship (a roof and walls round it) it comes down where it began, whatever the ship does. In the",
+                            "open it keeps the momentum it left with, as before: a ship that speeds up leaves it behind, one that",
+                            "stops lets it fly on, and the wind of the ship's speed pulls it back (deckWind). Off: Valkyrien Skies lets",
+                            "go at the jump (releaseLeavingRiders) and the player flies on the deck's last motion, indoors too.")
+                    .translation(key("jumpsRideTheDeck"))
+                    .comment("Default: true")
+                    .define("jumpsRideTheDeck", true);
+
+            this.deckWind = builder
+                    .comment("How hard the wind of a ship's speed pulls a player in the air over its open deck, or just off it: 1 is a real",
+                            "body's air drag (nothing to feel at 5 m/s, a quarter of a block over a jump at 20, a block at 40), 0 none.",
+                            "A block of the ship close ahead of the player shelters it.")
+                    .translation(key("deckWind"))
+                    .comment("Default: 1.0")
+                    .defineInRange("deckWind", 1.0, 0.0, 10.0);
 
             builder.pop();
             builder.comment("Mobs, players and vehicles (with whoever rides them, as one body) that run, fly or fall into each other.",

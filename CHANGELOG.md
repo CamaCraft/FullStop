@@ -1,5 +1,31 @@
 # FullStop! Changelog
 
+## 2.0.23 (2026-12-23)
+
+### Fixed
+- **Riding a ship or a rotor tilts the view for nothing that stands still** (`flybyTilt`). What passed close counted by its
+  speed against the player's own, so for someone aboard a fast ship, or on a spinning rotor, every parked ship, mob and part
+  of the same machine nearby was flying past them, again after every cooldown. Aboard a ship only what itself moves over the
+  ground at `flybyMinSpeed` or more counts now, and never a ship that moves along with the player's own (within 3 m/s: the
+  other half of a machine, a trailer, a rotor's base on the same ship). Off a ship it is as before.
+
+## 2.0.22 (2026-12-23)
+
+### Changed
+- **A jump on a moving ship stays with the ship** (server config `jumpsRideTheDeck`, `Ship Riders`, on). A jumper was let go of at the jump and flown on the deck's last motion. That was right in the world, but the ship is drawn along its own smoothed path and the player along theirs, so a jump on a ship going a steady 20 m/s trembled by a tenth of a block against the deck and came down a block and a half further back, and in a cabin it ran into the wall. The player is now carried on while a block of the ship is within two blocks under it, and what a free flight adds is put into its own velocity over the deck:
+  - inside (a roof over the head and walls round it) nothing is added: a jump comes down where it began, whatever the ship does;
+  - in the open the player keeps the momentum it left with: a ship that speeds up leaves it behind, one that stops lets it fly on, a turning one curves away under it;
+  - in the open the wind of the ship's speed pulls it back (`deckWind`, 1.0 = a real body's air drag, 0 = none): nothing to feel at 5 m/s, about a quarter of a block over a jump at 20 m/s, a block at 40. A block of the ship close ahead shelters from it.
+  - Past the deck's edge, higher than two blocks over it and in zero gravity it is as before (`releaseLeavingRiders`), with the same wind.
+
+- **Thin air runs out slowly at first** (`Pressure Simulation`). A full bar of air lasted 15 seconds at the cloud line and 2.5 seconds from 150 blocks above it on. It now lasts three minutes just above the clouds and less the higher you are, all the way to space: 136 seconds at the build limit (Y 320), 90 at 500, 28 at 1000, 9 at 1500 and 2.5 at 2048, a vacuum's rate. Suffocation's hits come as slowly or as fast. New settings `highAltitudeStartSeconds` (180) and `highAltitudeTopLevel` (2048); `highAltitudeStartLevel` and `highAltitudeAirLossRate` mean what they did, and Respiration, Lung Capacity, Acclimation and space suits help as before.
+
+### Fixed
+- **A wall right beside a rider takes it along** (`deckMomentum`). A deck that jolts harder than a rider can hold throws it the way the ship was going. In a room hardly wider than the player there is nowhere to be thrown to, but every tick's change of speed was handed over all the same and added up: a ship going from 0 to 15 m/s in three ticks threw a player into a wall a fifth of a block away at 12 m/s. A rider with something of the ship within about half a block that way (and what it would cross in a tick; for a player, from the place on the ship its own client names) is not thrown. Only a crash of the ship hurts it, as it does a seated rider, in full instead of by half. With room before it a rider is thrown as ever.
+- **The ship a player rides no longer tilts their view as something flying past** (`flybyTilt`). The ship's middle and the player are drawn a step apart, and at speed the one was ahead of and then behind the other every few ticks: the view leaned every four seconds on a fast ship, on plating as on a plain deck. Nothing of the ship a player is on, or left within the last second, counts now: not the ship, not what stands on it, not a part that moves with it (a rotor, a welded ship). What the ship flies past still tilts the view, and is judged by the ship's own speed.
+- **A cabin's roof no longer pushes a jumper aside.** A head that met the roof on the way up was taken for a hull reaching for the player, and got its push with the hull's friction: a jump in a cabin came down a quarter of a block off.
+- **A player in a closed room of a ship takes no damage when the ship sets off, stops or turns.** The server had a rider in two places: its move packet puts it where its client drew the deck, and Valkyrien Skies then puts it where that spot of the deck is on the server, up to a few ticks further on. Full Stop sampled now the one and now the other, so a player standing still in a box on a ship setting off at 5 m/s was read as moving at 20 m/s and stopping dead against the wall. A rider is measured by the places its own client named, with that client's carry taken out, and a hit on the ship it is aboard is judged by its speed over the deck. The client's report of a tick now names the place as well: the move packet with the same place is sometimes handled before the report, one tick's motion was then paired with the next one's carry, and a player standing still on a ship at 15 m/s read as doing 17 m/s for a tick (up to 19.8 damage). When the server puts a ship's rider somewhere itself (a refused move), nothing is measured until the client's own places count again.
+
 ## 2.0.21 (2026-12-19)
 
 ### Fixed

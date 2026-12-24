@@ -50,6 +50,12 @@ public class PlayerDeltaPacket {
     // behind the server's), so the server takes these out instead of its own readings.
     private final Vec3 carryMps;
     private final Vec3 shoveMps;
+    // Where the player is at the end of this tick on its client, sent while a ship carries it (2.0.22), else null. The
+    // move packet that names the same place does not always come next to this one: now and then it is handled before it,
+    // and then one tick's motion was paired with the other's carry (or with the server's own), a player standing still
+    // read as moving at the ship's speed and stopping dead. With its place in it the report is a whole tick by itself.
+    @org.jetbrains.annotations.Nullable
+    private final Vec3 place;
 
     public PlayerDeltaPacket(Vec3 delta, boolean forVehicle, boolean horizontalCollision, boolean verticalCollision,
                              boolean discontinuity) {
@@ -58,6 +64,11 @@ public class PlayerDeltaPacket {
 
     public PlayerDeltaPacket(Vec3 delta, boolean forVehicle, boolean horizontalCollision, boolean verticalCollision,
                              boolean discontinuity, Vec3 carryMps, Vec3 shoveMps) {
+        this(delta, forVehicle, horizontalCollision, verticalCollision, discontinuity, carryMps, shoveMps, null);
+    }
+
+    public PlayerDeltaPacket(Vec3 delta, boolean forVehicle, boolean horizontalCollision, boolean verticalCollision,
+                             boolean discontinuity, Vec3 carryMps, Vec3 shoveMps, @org.jetbrains.annotations.Nullable Vec3 place) {
         this.delta = delta;
         this.forVehicle = forVehicle;
         this.horizontalCollision = horizontalCollision;
@@ -65,13 +76,16 @@ public class PlayerDeltaPacket {
         this.discontinuity = discontinuity;
         this.carryMps = carryMps;
         this.shoveMps = shoveMps;
+        this.place = place;
     }
 
     public PlayerDeltaPacket(FriendlyByteBuf buffer) {
         this(new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
                 buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(),
                 new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
-                new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()));
+                new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()),
+                // a client older than 2.0.22 ends here
+                buffer.isReadable() && buffer.readBoolean() ? new Vec3(buffer.readDouble(), buffer.readDouble(), buffer.readDouble()) : null);
     }
 
     public void encode(FriendlyByteBuf buffer) {
@@ -88,6 +102,12 @@ public class PlayerDeltaPacket {
         buffer.writeDouble(this.shoveMps.x);
         buffer.writeDouble(this.shoveMps.y);
         buffer.writeDouble(this.shoveMps.z);
+        buffer.writeBoolean(this.place != null);
+        if (this.place != null) {
+            buffer.writeDouble(this.place.x);
+            buffer.writeDouble(this.place.y);
+            buffer.writeDouble(this.place.z);
+        }
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -133,7 +153,7 @@ public class PlayerDeltaPacket {
             logShipMotion(sendingPlayer);
             sendingPlayer.getCapability(DELTAV_CAP)
                     .ifPresent(cap -> cap.recordClientDelta(this.delta, this.horizontalCollision, this.verticalCollision,
-                            this.carryMps, this.shoveMps));
+                            this.carryMps, this.shoveMps, this.place != null && finite(this.place) ? this.place : null));
         }
         ctx.get().setPacketHandled(true);
     }

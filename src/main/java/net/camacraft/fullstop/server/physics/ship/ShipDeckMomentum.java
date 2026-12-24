@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -208,7 +209,7 @@ public final class ShipDeckMomentum {
                 // otherwise the seat holds it, and it takes the jolt where it sits
                 if (ship.equals(ShipEntities.mountedTo(entity)) && throwable(entity)) {
                     if (seated) throwSeated(ship, state, mode, entity, allowance, lift, now);
-                    else hurtSeated(level, ship, state, mode, entity, allowance, now, log);
+                    else hurtHeld(level, ship, state, mode, entity, allowance, now, log, true);
                 }
                 continue;
             }
@@ -247,6 +248,11 @@ public final class ShipDeckMomentum {
             }
             double keptSpeed = kept.length();
             if (keptSpeed < MIN_EXCESS) continue;
+            // a wall or a roof of the ship right beside it takes it along: there is nowhere to be thrown to
+            if (heldByWall(level, ship, entity, kept)) {
+                hurtHeld(level, ship, state, mode, entity, allowance, now, log, false);
+                continue;
+            }
             Vec3 added = kept.add(frame.up().scale(lift * liftShare(entity) * keptSpeed));
 
             // Added to the rider's own motion by whoever simulates it (BodyPush): a driven vehicle's
@@ -257,8 +263,8 @@ public final class ShipDeckMomentum {
             record(entity, new Throw(now, ship.id(), lost, added, false, feet), ship);
             if (log && entity instanceof Player) {
                 LOGGER.info("[FullStop] ship {}'s deck threw {}: it lost ({}) m/s under them beyond the grip of {} m/s "
-                                + "({}% still stood a frame later); ({}) m/s sent to their client as a change", ship.id(),
-                        entity.getName().getString(), fmt(lost), fmt(grip), Math.round(jolt.persisted() * 100.0), fmt(added));
+                                + "({}% still stood a frame later); ({}) m/s sent to their client as a change; standing ({}) off its place here", ship.id(),
+                        entity.getName().getString(), fmt(lost), fmt(grip), Math.round(jolt.persisted() * 100.0), fmt(added), fmt(placedOnShip(ship, entity)));
             }
         }
     }
@@ -328,10 +334,12 @@ public final class ShipDeckMomentum {
      * half the damage (the seat takes the rest, as a vehicle's riders take half of its crash). Only a crash - the ship
      * struck terrain or another ship just now - hurts its crew. A ship turning, spinning or speeding up hard doesn't,
      * however its speed changed: a rotor spinning so fast that it turns more than half a revolution a tick can't be
-     * told from one reversing, and its seated rider "crashed" at the seat's full 425 m/s (the owner's test).
+     * told from one reversing, and its seated rider "crashed" at the seat's full 425 m/s.
+     *
+     * <p>The same for a rider a wall of the ship holds ({@link #heldByWall}): it takes the crash whole, against that wall.
      */
-    private static void hurtSeated(ServerLevel level, ShipRef ship, ShipTracker.State state, ShipTracker.JoltMode mode, Entity entity,
-                                   double allowance, long now, boolean log) {
+    private static void hurtHeld(ServerLevel level, ShipRef ship, ShipTracker.State state, ShipTracker.JoltMode mode, Entity entity,
+                                 double allowance, long now, boolean log, boolean seated) {
         if (!(entity instanceof LivingEntity living) || net.camacraft.fullstop.common.physics.rules.DamageImmunityRules.isDamageImmune(living)) return;
         if (PhysicsClaims.handsOff(entity, PhysicsAspect.IMPACT)) return;
         if (!crashedLately(level, ship, now)) return;
@@ -342,15 +350,75 @@ public final class ShipDeckMomentum {
         if (speed < MIN_EXCESS) return;
         GravityFrame frame = FullStopCapability.currentFrame(entity);
         boolean vertical = Math.abs(frame.vertical(kept)) > 0.7 * speed;
-        double damage = 0.5 * net.camacraft.fullstop.server.physics.damage.KineticDamageCalculator.damageForSpeedLost(
+        double damage = (seated ? 0.5 : 1.0) * net.camacraft.fullstop.server.physics.damage.KineticDamageCalculator.damageForSpeedLost(
                 entity, speed, vertical, List.of());
         if (damage < 1) return;
-        boolean hurt = entity.hurt(net.camacraft.fullstop.server.physics.damage.FullStopDamageSources.seatCrash(entity,
-                net.camacraft.fullstop.server.physics.damage.FullStopDamageSources.velocityDisplay(speed), ship.id()), (float) damage);
+        var display = net.camacraft.fullstop.server.physics.damage.FullStopDamageSources.velocityDisplay(speed);
+        boolean hurt = entity.hurt(seated
+                ? net.camacraft.fullstop.server.physics.damage.FullStopDamageSources.seatCrash(entity, display, ship.id())
+                : net.camacraft.fullstop.server.physics.damage.FullStopDamageSources.kineticSelf(entity, display, false,
+                        vertical && frame.vertical(kept) > 0.0, false, false, false), (float) damage);
         if (log || SERVER.debugShipCollisionLog.get()) {
-            LOGGER.info("[FullStop] ship {}'s crash held {} in its seat: the seat lost ({}) m/s beyond the grip, {} damage{}",
-                    ship.id(), entity.getName().getString(), fmt(kept), fmt(damage), hurt ? "" : " (not taken)");
+            LOGGER.info("[FullStop] ship {}'s crash held {} {}: it lost ({}) m/s beyond the grip, {} damage{}", ship.id(),
+                    entity.getName().getString(), seated ? "in its seat" : "against its wall", fmt(kept), fmt(damage), hurt ? "" : " (not taken)");
         }
+    }
+
+    /**
+     * How near (blocks) a wall is to hold a rider, besides the way the rider would go in one tick: across a room one
+     * block wide, where a body leaning on one wall is 0.4 from the other, and a jolt may have pressed it into that one.
+     */
+    private static final double WALL_REACH = 0.55;
+
+    /**
+     * Whether something of the ship stands so close where the jolt would throw the rider that it is there within the tick:
+     * the ship then takes the rider along with that wall. Thrown all the same, a player in a one-block box of a ship
+     * setting off got every tick's change on top of the last, though the wall had stopped it each time, and met the wall
+     * at the sum: hurt by a ship that did nothing but start. A rider with room before it is thrown as ever, across the
+     * cabin or off the deck.
+     */
+    private static boolean heldByWall(ServerLevel level, ShipRef ship, Entity entity, Vec3 kept) {
+        double speed = kept.length();
+        if (!(speed > 0.0)) return false;
+        Vec3 dir = kept.scale(1.0 / speed);
+        AABB box = entity.getBoundingBox();
+        // a player's box is where its client had the ship: its walls are looked for where it stands on the ship
+        Vec3 centre = box.getCenter().add(placedOnShip(ship, entity));
+        double half = 0.5 * (Math.abs(dir.x) * box.getXsize() + Math.abs(dir.y) * box.getYsize() + Math.abs(dir.z) * box.getZsize());
+        double reach = half + WALL_REACH + speed * 0.05;
+        Vec3 up = FullStopCapability.currentFrame(entity).up();
+        double tall = 0.5 * (Math.abs(up.x) * box.getXsize() + Math.abs(up.y) * box.getYsize() + Math.abs(up.z) * box.getZsize());
+        // along the body for a throw across it; a low step at the feet alone holds nobody
+        boolean across = Math.abs(dir.dot(up)) < 0.7;
+        int met = 0;
+        for (int i = across ? -1 : 0; i <= (across ? 1 : 0); i++) {
+            Vec3 from = centre.add(up.scale(0.7 * tall * i));
+            for (double d = 0.0; d <= reach; d += 0.2) {
+                if (!solidAt(level, ship, from.add(dir.scale(d)))) continue;
+                met++;
+                break;
+            }
+        }
+        return met >= (across ? 2 : 1);
+    }
+
+    /** How far the entity's place on this side is from where it stands on the ship's deck, for a player its client reports. */
+    private static Vec3 placedOnShip(ShipRef ship, Entity entity) {
+        Vec3 reported = entity instanceof Player ? ShipEntities.reportedOnShip(entity) : null;
+        Vec3 world = reported == null ? null : ship.toWorld(reported);
+        return world == null ? Vec3.ZERO : world.subtract(entity.position());
+    }
+
+    /** Whether a block of {@code ship} with a collision shape holds a place of the world (loaded chunks only). */
+    private static boolean solidAt(ServerLevel level, ShipRef ship, Vec3 at) {
+        Vec3 local = ship.toShip(at);
+        if (local == null) return false;
+        BlockPos pos = BlockPos.containing(local);
+        BlockState state = ShipTerrainImpacts.loadedState(level, pos);
+        if (state == null || state.isAir()) return false;
+        net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, pos);
+        if (shape.isEmpty()) return false;
+        return shape.bounds().inflate(0.1).contains(local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ());
     }
 
     /** {@code lost} less the grip allowance, along its own direction; zero within it. */

@@ -76,6 +76,13 @@ public class PhysicsDispatchClient {
                         ShipCompat.shipDragVelocityMps(vehicle), vehicleCap != null ? vehicleCap.shipPushMps(vehicle) : Vec3.ZERO));
             }
         } else {
+            if (FullStopCapability.SAMPLE_TRACE) {
+                net.camacraft.camafy.compat.vs.ShipRef on = net.camacraft.camafy.compat.vs.ShipEntities.standingOn(event.player, 40);
+                org.slf4j.LoggerFactory.getLogger(PhysicsDispatchClient.class).info("[FullStop] client {}: at {} from {} on ship {} carried {} carry {} since {} own {}",
+                        event.player.tickCount, event.player.position(), new Vec3(event.player.xo, event.player.yo, event.player.zo),
+                        on == null ? null : on.toShip(event.player.position(), net.camacraft.camafy.compat.vs.ShipRef.Pose.TICK),
+                        net.camacraft.camafy.compat.vs.ShipEntities.isCarried(event.player), ShipCompat.shipDragVelocityMps(event.player), on == null ? null : on.id(), playerDelta);
+            }
             // With what this client's Valkyrien Skies added to the player's position this tick (a
             // deck's carry, a hull's shove), as measured with the ship poses this client drew:
             // the server measures the player by this client's positions, and must take out what
@@ -83,7 +90,8 @@ public class PhysicsDispatchClient {
             PacketHandler.sendToServer(new PlayerDeltaPacket(playerDelta, false,
                     event.player.horizontalCollision, event.player.verticalCollision,
                     cap.takeUnsentDiscontinuity(event.player),
-                    ShipCompat.shipDragVelocityMps(event.player), cap.shipPushMps(event.player)));
+                    ShipCompat.shipDragVelocityMps(event.player), cap.shipPushMps(event.player),
+                    net.camacraft.camafy.compat.vs.ShipEntities.isCarried(event.player) ? event.player.position() : null));
         }
 
         // After the report (which still carries this tick's deck carry): VS lets go of a player that

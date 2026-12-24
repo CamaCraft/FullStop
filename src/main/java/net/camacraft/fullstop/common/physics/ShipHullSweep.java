@@ -174,6 +174,11 @@ public final class ShipHullSweep {
                     String.format(java.util.Locale.ROOT, "%.1f, %.1f, %.1f", movement.x, movement.y, movement.z),
                     String.format(java.util.Locale.ROOT, "%.1f, %.1f, %.1f", self.getX(), self.getY(), self.getZ()),
                     self.getVehicle() == null ? "nothing" : self.getVehicle().getType().toShortString(), (int) MAX_MOVE, n);
+            // no number at all: some mod's arithmetic, and only the way here says whose
+            if (n == 1 && !Double.isFinite(movement.lengthSqr())) {
+                org.slf4j.LoggerFactory.getLogger(ShipHullSweep.class).warn("[FullStop] that move was no number; its velocity was {} and it was asked for here:",
+                        self.getDeltaMovement(), new Throwable("not an error, where the move came from"));
+            }
         }
         self.setDeltaMovement(Vec3.ZERO);
         return Vec3.ZERO;

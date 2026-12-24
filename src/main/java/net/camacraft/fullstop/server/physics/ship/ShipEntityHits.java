@@ -133,7 +133,7 @@ public final class ShipEntityHits {
     }
 
     /** The hull block an entity struck, and how. */
-    private record Contact(ShipRef ship, BlockPos pos, Vec3 normal, Vec3 point, Vec3 hullVelocity, double approach) {
+    private record Contact(ShipRef ship, BlockPos pos, Vec3 normal, Vec3 point, Vec3 hullVelocity, Vec3 before, double approach) {
     }
 
     /**
@@ -156,8 +156,13 @@ public final class ShipEntityHits {
         if (brokeBlock) return Outcome.PASS;
 
         Vec3 before = cap.getPreImpactWorldVelocity();
-        if (before.lengthSqr() < MIN_APPROACH * MIN_APPROACH) return Outcome.PASS;
-        Contact contact = strongestContact(level, entity.getBoundingBox(), before);
+        // A player aboard is measured over the deck as its own client has it, a few ticks behind this side's ship: put back
+        // into the world with that older deck's motion and held against this side's hull, the ship's own change of speed in
+        // between read as the player running into it. What it does over the deck is all there is to judge.
+        ShipRef aboard = cap.isClientSampled() ? ShipCompat.carryingShip(entity) : null;
+        Vec3 own = aboard == null ? Vec3.ZERO : cap.getPreImpactScaledVelocity();
+        if ((aboard == null ? before : own).lengthSqr() < MIN_APPROACH * MIN_APPROACH) return Outcome.PASS;
+        Contact contact = strongestContact(level, entity.getBoundingBox(), before, aboard, own);
         if (contact == null || contact.approach() < MIN_APPROACH) return Outcome.PASS;
         ShipRef ship = contact.ship();
         BlockState hull = level.getBlockState(contact.pos());
@@ -172,7 +177,9 @@ public final class ShipEntityHits {
 
         // Stopped by this hull, not merely passing it: the closing speed has mostly gone.
         Vec3 normal = contact.normal();
-        double closingNow = -cap.getCurrentWorldVelocity().subtract(contact.hullVelocity()).dot(normal);
+        double closingNow = contact.ship().equals(aboard) ? -cap.getCurrentScaledVelocity().dot(normal)
+                : -cap.getCurrentWorldVelocity().subtract(contact.hullVelocity()).dot(normal);
+        before = contact.before();
         if (closingNow > 0.5 * contact.approach()) return Outcome.PASS; // next tick, once it has stopped
         // Already exchanged (the second tick of a two-tick impact), or the ship just hit it.
         if (cap.isShipHitOnCooldown(ship.id(), now)) return Outcome.silent(struck);
@@ -353,8 +360,8 @@ public final class ShipEntityHits {
      * ship there, with the fastest closing speed.
      */
     @Nullable
-    private static Contact strongestContact(ServerLevel level, AABB box, Vec3 before) {
-        AABB probe = box.expandTowards(before.normalize().scale(PROBE)).inflate(1.0e-3);
+    private static Contact strongestContact(ServerLevel level, AABB box, Vec3 before, @Nullable ShipRef aboard, Vec3 own) {
+        AABB probe = box.expandTowards((aboard == null ? before : own).normalize().scale(PROBE)).inflate(1.0e-3);
         Contact best = null;
         for (ShipRef ship : Ships.intersecting(level, probe)) {
             for (ShipContact contact : ship.contacts(probe)) {
@@ -362,9 +369,10 @@ public final class ShipEntityHits {
                 if (point == null) continue;
                 Vec3 hull = ship.velocityAt(point);
                 if (hull == null) continue;
-                double approach = -before.subtract(hull).dot(contact.normal());
+                Vec3 world = ship.equals(aboard) ? own.add(hull) : before;
+                double approach = -world.subtract(hull).dot(contact.normal());
                 if (best == null || approach > best.approach()) {
-                    best = new Contact(ship, contact.pos(), contact.normal(), point, hull, approach);
+                    best = new Contact(ship, contact.pos(), contact.normal(), point, hull, world, approach);
                 }
             }
         }

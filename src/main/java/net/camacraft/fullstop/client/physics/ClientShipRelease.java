@@ -49,6 +49,10 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * momentum ends on landing (VS takes the deck's motion back out of a player landing on a deck),
  * in water, climbing, gliding, or into whatever it runs into.
  *
+ * <p>Since 2.0.22 a player over the deck in the air is not let go of but carried on, its flight reckoned in the deck's frame
+ * ({@link DeckJump}, {@code jumpsRideTheDeck}): the above holds from where the deck ends under it, in zero gravity, and
+ * with that setting off.
+ *
  * <p>Left alone: seated, spectating and creative-flying players, a player another mod moves
  * (MOTION claims: a grappling hook), and a player Gravity Unbound holds (its plating or core on
  * a ship keeps VS carrying it through jumps itself; Surface Cling; a turned gravity frame). In
@@ -135,9 +139,24 @@ public final class ClientShipRelease {
                 }
                 kept = Vec3.ZERO;
                 offDeck = 0;
+                DeckJump.end();
+                DeckJump.standing(carrying, player.position());
                 sampleDeck(carrying, player.position());
                 return;
             }
+            // over the deck in the air: carried on, with what a free flight adds put into the player's own velocity
+            // (DeckJump). Not in zero gravity, where a jump has to leave the deck.
+            if (SERVER.jumpsRideTheDeck.get() && ShipCarryCompat.camafyDecides() && !Gravity.isWeightless(player)) {
+                if (DeckJump.active(carrying.id())) {
+                    DeckJump.tick(player, carrying);
+                    return;
+                }
+                if (deckCount > 0 && deckShip == carrying.id() && (jumpedNow || ++offDeck >= OFF_DECK_TICKS)) {
+                    DeckJump.begin(player, carrying);
+                    return;
+                }
+            }
+            DeckJump.end();
             // with Camafy's ship-carry rules on (ShipCarryCompat), Camafy lets go of a player that left the deck (no block
             // of the ship under it any more) and a player still over it is carried on: only a jump lets go here
             if (!jumpedNow && (ShipCarryCompat.camafyDecides() || ++offDeck < OFF_DECK_TICKS)) return;
@@ -165,7 +184,7 @@ public final class ClientShipRelease {
                 && !player.onGround() && ShipCarryCompat.camafyDecides() && nearDeck(player, deckShip)) {
             // Camafy let go of the player as it left the deck, VS handing it the deck's motion: keep that motion as
             // after a release of our own
-            kept = deckMomentum(ShipRef.of(player.level(), deckShip));
+            kept = DeckJump.active(deckShip) ? DeckJump.momentum() : deckMomentum(ShipRef.of(player.level(), deckShip));
             handoffChecked = false;
             setReleased(deckShip);
             if (SERVER.debugShipContactLog.get()) {
@@ -174,6 +193,7 @@ public final class ClientShipRelease {
             }
         }
         resetDeck();
+        DeckJump.end();
         if (kept.lengthSqr() < 1.0e-12) return;
         if (player.onGround() || player.isInWater() || player.isInLava() || player.onClimbable() || player.isFallFlying()) {
             forget();
@@ -195,9 +215,11 @@ public final class ClientShipRelease {
         // what ran into something stops along that way
         if (player.horizontalCollision) kept = new Vec3(0.0, kept.y, 0.0);
         if (player.verticalCollision) kept = new Vec3(kept.x, 0.0, kept.z);
-        // put back the drag this tick's move took off the deck's motion
-        player.setDeltaMovement(player.getDeltaMovement().add(kept.x * (1.0 - AIR_FRICTION), kept.y * (1.0 - AIR_DRAG_Y),
-                kept.z * (1.0 - AIR_FRICTION)));
+        // put back the drag this tick's move took off the deck's motion, less what the air really takes at that speed
+        Vec3 wind = SERVER.jumpsRideTheDeck.get() ? DeckJump.wind(kept) : Vec3.ZERO;
+        player.setDeltaMovement(player.getDeltaMovement().add(kept.x * (1.0 - AIR_FRICTION) + wind.x, kept.y * (1.0 - AIR_DRAG_Y),
+                kept.z * (1.0 - AIR_FRICTION) + wind.z));
+        kept = kept.add(wind);
     }
 
     /** Whether the player is still by the ship whose deck it was on (not teleported away from it). */
@@ -234,6 +256,7 @@ public final class ClientShipRelease {
     public static void forget() {
         kept = Vec3.ZERO;
         handoffChecked = true;
+        DeckJump.end();
         resetDeck();
     }
 
@@ -248,9 +271,18 @@ public final class ClientShipRelease {
 
     /** Sets {@link #releasedFrom}, telling the server when it changes (its deck's jolts don't throw a player in the air). */
     private static void setReleased(long shipId) {
-        if (shipId == releasedFrom) return;
         releasedFrom = shipId;
-        if (Minecraft.getInstance().getConnection() != null) PacketHandler.sendToServer(new ShipReleasePacket(shipId));
+        tellServer();
+    }
+
+    private static long told = ShipRef.NO_ID;
+
+    /** The ship the player flies free of, let go of or in a jump over its deck, whenever that changes. */
+    static void tellServer() {
+        long free = releasedFrom != ShipRef.NO_ID ? releasedFrom : DeckJump.ship();
+        if (free == told) return;
+        told = free;
+        if (Minecraft.getInstance().getConnection() != null) PacketHandler.sendToServer(new ShipReleasePacket(free));
     }
 
     private static String fmt(Vec3 v) {

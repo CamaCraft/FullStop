@@ -243,6 +243,9 @@ public class FullStopCapability {
     // on a two-packet tick, not at all on an empty one.
     private static final int MAX_QUEUED_SAMPLES = 8;
 
+    /** {@code -Dfullstop.shipSampleTrace=true}: every sample of a player's motion, on both sides, in the log. */
+    public static final boolean SAMPLE_TRACE = Boolean.getBoolean("fullstop.shipSampleTrace");
+
     // clientCarryMps / clientPushMps: what the CLIENT's Valkyrien Skies added to that tick's
     // position (the carry of a deck it stands on, a hull's shove), as the client measured it
     // with the ship poses IT drew. The server's own ship poses run ahead of the client's (the
@@ -777,16 +780,36 @@ public class FullStopCapability {
      */
     public void recordClientDelta(Vec3 nativeVelocity, boolean horizontalCollision, boolean verticalCollision,
                                   @Nullable Vec3 carryMps, @Nullable Vec3 shoveMps) {
+        recordClientDelta(nativeVelocity, horizontalCollision, verticalCollision, carryMps, shoveMps, null);
+    }
+
+    /**
+     * As above, with where the client says it is at the end of the tick, for a player a ship carries. Such a report is
+     * the whole sample: its place and the carry in it are of the same client tick, whichever order it and the move
+     * packets are handled in, and the move packets close no sample until a report without a place comes.
+     */
+    public void recordClientDelta(Vec3 nativeVelocity, boolean horizontalCollision, boolean verticalCollision,
+                                  @Nullable Vec3 carryMps, @Nullable Vec3 shoveMps, @Nullable Vec3 place) {
         sampling = true;
         if (hasPending) {
-            pushSample(entity.position(), entity.onGround(), entity.getYRot());
+            pushSample(measuredPlace(), entity.onGround(), entity.getYRot());
         }
+        clientCarried = carryMps != null && carryMps.lengthSqr() > 1.0e-8;
         pendingVelocityMps = nativeVelocity.scale(20);
         pendingCarryMps = carryMps;
         pendingPushMps = shoveMps;
         pendingHorizontalCollision = horizontalCollision;
         pendingVerticalCollision = verticalCollision;
         hasPending = true;
+        // held against the move packets: a client's report of itself is no way to be somewhere else
+        wholeReports = place != null && carryMps != null && clientPlace != null
+                && place.distanceTo(clientPlace) <= PLACE_SLACK + 0.2 * carryMps.length();
+        if (wholeReports) {
+            pushSample(place, entity.onGround(), entity.getYRot());
+            placeLost = false;
+        } else if (!clientCarried) {
+            placeLost = false;
+        }
     }
 
     /** Whether this entity's client measures it (it sends FullStop's per-tick report): a player with FullStop. */
@@ -797,7 +820,38 @@ public class FullStopCapability {
     /** Server side: a move packet was applied - one client tick of motion ended at {@code position}. */
     public void recordMoveSample(Vec3 position, boolean onGround, float yaw) {
         sampling = true;
+        if (wholeReports) return;
         pushSample(position, onGround, yaw);
+    }
+
+    /** Where the player's own client last said it was (its last move packet), or null after a jump. */
+    @Nullable
+    private Vec3 clientPlace;
+    /** Whether the client's last report named its own place, so that it was a sample by itself. */
+    private boolean wholeReports;
+    /** A position the server set has taken the client's place away, and no report has named one since. */
+    private boolean placeLost;
+    /** How far (blocks) a report's place may be from the last move packet's, besides four ticks of the ship's carry. */
+    private static final double PLACE_SLACK = 4.0;
+    /** Whether the client's last report had a ship carrying it. */
+    private boolean clientCarried;
+
+    /** A player's move packet was applied: the place it named. */
+    public void noteClientPlace(Vec3 place) {
+        clientPlace = place;
+    }
+
+    /**
+     * Where a client-measured mover is for its next sample. A rider of a ship is in two places on this side: its move
+     * packet puts it where its client drew the deck, and Valkyrien Skies then where that spot of the deck is on the
+     * server, which runs up to a few ticks ahead. Sampled as found, now the one and now the other (a client tick
+     * without a move packet always the second), a player standing still in a box on a ship setting off at 5 m/s was
+     * read as moving a block back and forth, 20 m/s, and stopping dead: 4.8 and 12.8 damage from the box's walls. Its
+     * own client's places, with that client's carry taken out of them, are of one piece.
+     */
+    public Vec3 measuredPlace() {
+        if (clientPlace == null || !(clientCarried || ShipCompat.carryingShip(entity) != null)) return entity.position();
+        return clientPlace;
     }
 
     /** What the player's own client said about the ground in its last move packet, and when (server game time). */
@@ -831,7 +885,9 @@ public class FullStopCapability {
             MoveSample oldest = samples.pollFirst();
             if (oldest != null) samples.addFirst(oldest.afterAGap());
         }
-        samples.addLast(new MoveSample(position, velocity, horizontal, vertical, onGround, yaw, carry, shove, false, -1));
+        // a ship's rider the server has just put somewhere: until its client's places count again, this side's place and
+        // the client's carry are of two different ticks, and the first of those places is measured from nothing
+        samples.addLast(new MoveSample(position, velocity, horizontal, vertical, onGround, yaw, carry, shove, placeLost && clientCarried, -1));
     }
 
     /**
@@ -1075,6 +1131,10 @@ public class FullStopCapability {
         // into it): position, not the entity's velocity.
         frameMotionMps = clientCarryMps != null ? clientCarryMps : ShipCompat.shipDragVelocityMps(entity);
         pushMps = clientShoveMps != null ? clientShoveMps : shipPushMps(entity);
+        if (SAMPLE_TRACE && entity instanceof net.minecraft.server.level.ServerPlayer) {
+            org.slf4j.LoggerFactory.getLogger(FullStopCapability.class).info("[FullStop] sample {}: at {} moved {} m/s carry {}{} shove {} own {}",
+                    entity.tickCount, position, actualVelocity, frameMotionMps, clientCarryMps == null ? " (server's)" : "", pushMps, clientVelocityMps);
+        }
         actualVelocity = actualVelocity.subtract(frameMotionMps).subtract(pushMps);
         // Its own motion at its real speed: under lag Smooth Movement moves a mob, a minecart or a falling block its
         // slowness factor's worth of ticks in one server tick (its velocity stays the real one), and every impact was
@@ -1787,6 +1847,9 @@ public class FullStopCapability {
      */
     public void markJump() {
         this.jumped = true;
+        this.clientPlace = null;
+        this.wholeReports = false;
+        this.placeLost = true;
         this.jumpWindow = JUMP_WINDOW_TICKS;
         // the client ticks queued before it were measured where the entity was: the next step starts from the new place
         samples.clear();

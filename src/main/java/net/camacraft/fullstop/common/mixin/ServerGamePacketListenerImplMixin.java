@@ -27,13 +27,21 @@ public abstract class ServerGamePacketListenerImplMixin {
     @Shadow
     public ServerPlayer player;
 
+    @Shadow
+    @org.jetbrains.annotations.Nullable
+    private net.minecraft.world.phys.Vec3 awaitingPositionFromClient;
+
     @Inject(method = "handleMovePlayer", at = @At("RETURN"))
     private void fullstop$sampleMove(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
         ServerPlayer mover = this.player;
         if (mover == null || mover.isPassenger()) return;
         FullStopCapability cap = FullStopCapability.grabCapability(mover);
         if (cap != null) {
-            cap.recordMoveSample(mover.position(), mover.onGround(), mover.getYRot());
+            // while a teleport waits for its answer the packet was not applied
+            if (this.awaitingPositionFromClient == null && packet.hasPosition()) {
+                cap.noteClientPlace(new net.minecraft.world.phys.Vec3(packet.getX(0.0), packet.getY(0.0), packet.getZ(0.0)));
+            }
+            cap.recordMoveSample(cap.measuredPlace(), mover.onGround(), mover.getYRot());
             cap.noteClientGround(packet.isOnGround(), mover.level().getGameTime());
         }
     }

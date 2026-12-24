@@ -141,7 +141,9 @@ public final class ClientShipContacts {
         Vec3 own = grounded(player, frame, net.camacraft.camafy.compat.scale.EntityScale.realVelocity(player, Gravity.getWorldVelocity(player, frame)).scale(20.0))
                 .add(ShipCompat.shipDragVelocityMps(player));
         ShipRef deck = ShipCompat.carryingShip(player);
-        if (deck != null && !(player.onGround() && ShipEntities.ticksSinceShip(player) <= 1)) deck = null;
+        // (in a jump over its deck too, DeckJump: a cabin's roof met on the way up is no hull reaching for the player, and
+        // the push along it, with the hull's friction, carried a jumper a quarter of a block aside)
+        if (deck != null && !DeckJump.active(deck.id()) && !(player.onGround() && ShipEntities.ticksSinceShip(player) <= 1)) deck = null;
         AABB box = player.getBoundingBox();
         Touch best = null;
         Vec3 bestNormal = null;
@@ -329,7 +331,7 @@ public final class ClientShipContacts {
      * this one's, halved. Valkyrien Skies moves a ship by uneven steps on this client, long and short on alternate ticks;
      * over two ticks the speed is its own. Falls back to {@link #hullVelocity} until two ticks are known.
      */
-    private static Vec3 steadyHullVelocity(ShipRef ship, Vec3 point) {
+    static Vec3 steadyHullVelocity(ShipRef ship, Vec3 point) {
         long tick = Minecraft.getInstance().level == null ? 0L : Minecraft.getInstance().level.getGameTime();
         org.joml.Matrix4d twoBack = twoTicksBack(ship, tick);
         Vec3 local = twoBack == null ? null : ship.toShip(point);

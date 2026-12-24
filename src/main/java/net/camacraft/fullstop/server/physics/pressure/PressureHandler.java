@@ -6,6 +6,7 @@ import net.camacraft.fullstop.FullStopConfig;
 import net.camacraft.fullstop.common.capability.FullStopCapability;
 import net.camacraft.fullstop.common.physics.rules.AirlessLife;
 import net.camacraft.fullstop.common.physics.rules.PhysicsClaims;
+import net.camacraft.fullstop.common.physics.rules.ThinAir;
 import net.camacraft.fullstop.common.registry.ModAttributes;
 import net.camacraft.fullstop.common.registry.ModEffects;
 import net.camacraft.fullstop.server.physics.damage.FullStopDamageSources;
@@ -13,7 +14,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -101,18 +101,6 @@ public class PressureHandler {
     /** Ticks of thin-air exposure until the drain reaches the altitude's full rate (5 s). */
     private static final int EXPOSURE_RAMP_TICKS = 100;
 
-    /** Blocks above the start level at which the drain rate stops growing. */
-    private static final double ALTITUDE_FULL_SEVERITY_RANGE = 150.0;
-
-    /**
-     * Hard cap on net air lost per tick (beyond the regen compensation) at the
-     * default config rate. 300 air / 6 per tick = 2.5 s from full bubbles to
-     * suffocation even at the ramp's top — so a teleport 5000 blocks up still
-     * leaves a few seconds of grace instead of popping every bubble instantly
-     * (the old formula scaled with raw altitude, unbounded).
-     */
-    private static final double MAX_EXTRA_AIR_LOSS_PER_TICK = 6.0;
-
     private static void handleAltitude(LivingEntity living, boolean airless, Suit suit) {
         // vacuum: nothing to breathe at any height (vacuumSuffocation), the thin-air drain at its top rate, unless the
         // suit gives air
@@ -123,7 +111,7 @@ public class PressureHandler {
         int altitudeStart = FullStopConfig.SERVER.highAltitudeStartLevel.get();
         // Only where the sky thins with height (highAltitudeDimensions: the overworld). VS Genesis's space, the
         // Nether, the End and modded worlds have their own air, whatever their Y (space has none: the vacuum above).
-        boolean inThinAir = vacuum || living.getY() > altitudeStart && !living.isUnderWater() && thinAirDimension(living.level());
+        boolean inThinAir = vacuum || living.getY() > altitudeStart && !living.isUnderWater() && ThinAir.inThinningWorld(living.level());
         // a mob that needs no air (a golem, a summoned sword) is at home in thin air as in none
         if (inThinAir && !vacuum && !(living instanceof Player) && AirlessLife.needsNoAir(living)) inThinAir = false;
 
@@ -150,7 +138,8 @@ public class PressureHandler {
 
         if (!suffering) return;
 
-        double altitudeFactor = vacuum ? 1.0 : Math.min(1.0, (living.getY() - altitudeStart) / ALTITUDE_FULL_SEVERITY_RANGE);
+        // how thin the air is: nearly nothing lost just over the clouds, a vacuum's rate at the top (ThinAir)
+        double thinness = vacuum ? 1.0 : ThinAir.thinness(living.getY());
         double rampFactor = Math.min(1.0, exposure / (double) EXPOSURE_RAMP_TICKS);
 
         // Lung Capacity attribute: the base for how long breath can be held.
@@ -159,18 +148,10 @@ public class PressureHandler {
         var lungAttr = living.getAttribute(ModAttributes.LUNG_CAPACITY.get());
         if (lungAttr != null) lungCapacity = Math.max(lungAttr.getValue(), 0.1);
 
-        // Config rate scales the cap around its 0.5 default so existing configs
-        // keep meaning "higher is faster".
-        double maxExtraLoss = MAX_EXTRA_AIR_LOSS_PER_TICK
-                * (FullStopConfig.SERVER.highAltitudeAirLossRate.get() / 0.5);
-        double rawExtraLoss = maxExtraLoss * altitudeFactor * rampFactor;
-
-        // Rate 0 means OFF. The 1.0 floor below exists so any active drain beats
-        // vanilla's regen; unconditional, it kept draining at the configured
-        // minimum and made 0 impossible to actually configure.
-        if (rawExtraLoss <= 0) return;
-
-        double extraLoss = Math.max(1.0, rawExtraLoss) / lungCapacity;
+        // Config rate scales the curve around its 0.5 default so existing configs keep meaning "higher is faster". 0: off.
+        double extraLoss = ThinAir.lossPerTick(thinness, FullStopConfig.SERVER.highAltitudeStartSeconds.get())
+                * (FullStopConfig.SERVER.highAltitudeAirLossRate.get() / 0.5) * rampFactor / lungCapacity;
+        if (extraLoss <= 0) return;
 
         // Respiration slows the thin-air drain the same way it slows drowning —
         // by sparing THE EXTRA LOSS, never the regen compensation below.
@@ -179,8 +160,10 @@ public class PressureHandler {
         // non-stop, and with Respiration III (3 of 4 ticks spared) air ROSE on
         // net — the bubbles never went down at all. A spared tick now holds
         // air exactly level, matching how Respiration reads underwater.
-        int extra = Math.max(1, (int) Math.round(extraLoss));
-        if (respirationSpares(living)) extra = 0;
+        // Near the clouds less than one is lost a tick: the fraction is the chance of one more, a tick without a loss holds level.
+        int extra = (int) extraLoss;
+        if (living.getRandom().nextDouble() < extraLoss - extra) extra++;
+        if (extra > 0 && respirationSpares(living)) extra = 0;
 
         // +4 compensates vanilla's out-of-water air regen (+4/tick, LivingEntity
         // baseTick) — without it any loss below 4 was silently regenerated and
@@ -199,14 +182,6 @@ public class PressureHandler {
             living.setAirSupply(0);
             living.hurt(FullStopDamageSources.atmosphere(living), 2.0F);
         }
-    }
-
-    /**
-     * Whether {@code highAltitudeDimensions} names {@code level} (Camafy's {@code Dimensions}: ids, wildcards, types,
-     * kinds): its air thins above the start level.
-     */
-    public static boolean thinAirDimension(Level level) {
-        return net.camacraft.camafy.world.Dimensions.matches(level, FullStopConfig.SERVER.highAltitudeDimensions.get());
     }
 
     /** The sea level the old Y settings are read against. */

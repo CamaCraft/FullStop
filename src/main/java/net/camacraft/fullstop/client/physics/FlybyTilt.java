@@ -2,6 +2,7 @@ package net.camacraft.fullstop.client.physics;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.camacraft.camafy.compat.vs.ShipEntities;
 import net.camacraft.camafy.compat.vs.ShipRef;
 import net.camacraft.camafy.compat.vs.Ships;
 import net.camacraft.fullstop.FullStop;
@@ -49,6 +50,12 @@ import java.util.Set;
  *       longer than the ones before it).</li>
  * </ul>
  * The first tick an object is seen (spawned, or come into tracking range) is never a flight.
+ * <p>
+ * <b>Aboard a ship</b> nothing of that ship flies past: not the ship itself (its middle, drawn a step of its own ahead of
+ * or behind the player's, turned from ahead to behind and back every few ticks at speed), not what stands on it, not a
+ * part that moves with it (a rotor on its bearing, a ship welded to it). Nor does anything the ship carries the player
+ * past: a parked ship, a mob on the ground, a rotor's own base, which a spinning deck passes on every turn. Only what
+ * flies fast itself, by its own speed over the ground, can still tilt the view there.
  */
 @Mod.EventBusSubscriber(modid = FullStop.MODID, value = Dist.CLIENT)
 public final class FlybyTilt {
@@ -82,6 +89,10 @@ public final class FlybyTilt {
     private static final double ALONG = 0.7;
     /** The player's own step may differ this much, blocks, from what their velocity accounts for (friction). */
     private static final double OWN_SLACK = 1.0;
+    /** Ticks after leaving a ship in which it is still the player's own. */
+    private static final int ABOARD_TICKS = 20;
+    /** Another ship that differs by less than this (m/s) from the player's ship's motion at its middle is part of it. */
+    private static final double SAME_MACHINE = 3.0;
 
     /** What was seen of one object: where it was last tick and how it has been moving. */
     private static final class Track {
@@ -98,9 +109,19 @@ public final class FlybyTilt {
         /** Last tick's (relative position . relative velocity); NaN when last tick was no flight past the player. */
         double dot = Double.NaN;
 
-        /** Moves the track to {@code at}; answers this tick's change of place, or null on the first sighting. */
+        /** {@link #advance(Vec3, Vec3)} for what no ship carries. */
         @Nullable
         Vec3 advance(Vec3 at) {
+            return advance(at, Vec3.ZERO);
+        }
+
+        /**
+         * Moves the track to {@code at}; answers this tick's change of place, or null on the first sighting.
+         *
+         * @param carried how much of the change a ship did, taken out of it
+         */
+        @Nullable
+        Vec3 advance(Vec3 at, Vec3 carried) {
             Vec3 before = pos;
             pos = at;
             if (before == null) {
@@ -110,7 +131,7 @@ public final class FlybyTilt {
                 waited = 0;
                 return null;
             }
-            Vec3 d = at.subtract(before);
+            Vec3 d = at.subtract(before).subtract(carried);
             double len = d.length();
             calm = len > peak * RISE_SHARE + RISE ? 0 : calm + 1;
             peak = Math.max(len, peak * PEAK_FADE);
@@ -186,7 +207,8 @@ public final class FlybyTilt {
             return;
         }
         boolean blocked = mc.screen != null;
-        if (Ships.available() && Ships.managing(player) != null) { // standing on a ship: relative speeds are ship-local
+        boolean ships = Ships.available();
+        if (ships && Ships.managing(player) != null) { // on a ship's seat, among its blocks: no place in the world to judge by
             forget();
             return;
         }
@@ -197,9 +219,15 @@ public final class FlybyTilt {
             ROOT.reset();
             rootEntity = root;
         }
-        Vec3 rootStep = ROOT.advance(root.position());
+        ShipRef own = ships ? ShipEntities.aboard(player, ABOARD_TICKS) : null;
+        Vec3 carry = own != null && ShipEntities.isCarried(player) ? ShipEntities.carryPerTick(player) : null;
+        Vec3 rootStep = ROOT.advance(root.position(), carry == null ? Vec3.ZERO : carry);
         boolean ownJump = flight(ROOT, rootStep, root.getDeltaMovement(), false) == null;
         Vec3 pv = ownJump || rootStep == null ? Vec3.ZERO : rootStep.scale(20.0);
+        if (carry != null && !ownJump) {
+            Vec3 deck = own.velocityAt(root.position());
+            pv = pv.add(deck == null ? carry.scale(20.0) : deck);
+        }
         if (ownJump) ownJumps++;
 
         Vec3 eye = player.getEyePosition();
@@ -208,16 +236,18 @@ public final class FlybyTilt {
         AABB box = new AABB(eye, eye).inflate(SEARCH);
         List<Entity> entities = mc.level.getEntities((Entity) null, box, e -> candidate(e, player, root));
         for (Entity e : entities) {
+            if (own != null && ShipEntities.isAboard(e, own, ABOARD_TICKS)) continue; // it rides along
             long key = e.getId();
             seen.add(key);
             Track t = TRACKS.computeIfAbsent(key, k -> new Track());
             AABB bb = e.getBoundingBox();
             Vec3 centre = bb.getCenter();
             Vec3 d = t.advance(centre);
-            consider(key, t, d, flight(t, d, e.getDeltaMovement(), velocityKnown(e)), centre, bb, pv, eye, blocked, player);
+            consider(key, t, d, flight(t, d, e.getDeltaMovement(), velocityKnown(e)), centre, bb, pv, eye, own != null, blocked, player);
         }
-        if (Ships.available()) {
+        if (ships) {
             for (ShipRef ship : Ships.intersecting(mc.level, box.inflate(32.0))) {
+                if (own != null && (ship.id() == own.id() || movesWith(own, ship))) continue;
                 Vec3 c = ship.position();
                 AABB bb = ship.worldAabb();
                 if (c == null || bb == null) continue;
@@ -226,7 +256,7 @@ public final class FlybyTilt {
                 Track t = TRACKS.computeIfAbsent(key, k -> new Track());
                 Vec3 d = t.advance(c);
                 Vec3 sv = ship.velocity();
-                consider(key, t, d, flight(t, d, sv == null ? null : sv.scale(1.0 / 20.0), false), c, bb, pv, eye, blocked, player);
+                consider(key, t, d, flight(t, d, sv == null ? null : sv.scale(1.0 / 20.0), false), c, bb, pv, eye, own != null, blocked, player);
             }
         }
         TRACKS.keySet().removeIf(k -> !seen.contains(k));
@@ -257,6 +287,20 @@ public final class FlybyTilt {
         return t.calm >= CALM_TICKS ? d : null;
     }
 
+    /** Whether one of the two ships moves as a part of the other: a client is not told which ships joints hold together. */
+    private static boolean movesWith(ShipRef own, ShipRef other) {
+        if (follows(own, other) || follows(other, own)) return true;
+        Vec3 a = own.velocity(), b = other.velocity(); // a base under a spinning deck goes where the deck's middle goes
+        return a != null && b != null && a.distanceToSqr(b) < SAME_MACHINE * SAME_MACHINE;
+    }
+
+    private static boolean follows(ShipRef ship, ShipRef part) {
+        Vec3 middle = part.position();
+        Vec3 moves = part.velocity();
+        Vec3 would = middle == null ? null : ship.velocityAt(middle);
+        return moves != null && would != null && moves.distanceToSqr(would) < SAME_MACHINE * SAME_MACHINE;
+    }
+
     /** A mob nobody steers whose type has the server send its velocity (all but a few, the bat and the wither among
      * them): the client's copy knows how it flies. */
     private static boolean velocityKnown(Entity e) {
@@ -271,7 +315,7 @@ public final class FlybyTilt {
     }
 
     private static void consider(long key, Track t, @Nullable Vec3 step, @Nullable Vec3 flight, Vec3 centre, AABB bounds,
-                                 Vec3 playerVelocity, Vec3 eye, boolean blocked, LocalPlayer player) {
+                                 Vec3 playerVelocity, Vec3 eye, boolean aboard, boolean blocked, LocalPlayer player) {
         FullStopConfig.ClientConfigValues cfg = FullStopConfig.CLIENT;
         double prev = t.dot;
         t.dot = Double.NaN;
@@ -279,6 +323,8 @@ public final class FlybyTilt {
             if (step != null && step.scale(20.0).subtract(playerVelocity).length() >= cfg.flybyMinSpeed.get()) unflown++;
             return;
         }
+        // aboard a ship the deck does the passing: only what is fast over the ground itself flies past
+        if (aboard && !(flight.length() * 20.0 >= cfg.flybyMinSpeed.get())) return;
         Vec3 rel = flight.scale(20.0).subtract(playerVelocity);
         double speed = rel.length();
         if (!(speed >= cfg.flybyMinSpeed.get()) || !Double.isFinite(speed)) return;

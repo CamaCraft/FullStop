@@ -954,6 +954,57 @@ public final class ShipCollisionTests {
     }
 
     /**
+     * A raft with a wall three high across its stern goes from rest to 15 m/s at ten g. The cow on the open deck keeps its
+     * place in the world and is thrown (towards the stern). The one with its back to the wall has nowhere to be thrown to:
+     * the wall takes it along, unhurt and still aboard.
+     */
+    @GameTest(template = FLAT, timeoutTicks = DECK_TIMEOUT, batch = DECK_BATCH)
+    public static void aWallOfTheShipTakesItsRiderAlong(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos o = deckLane(helper, 6);
+        Set<BlockPos> hull = fillSet(level, o.offset(0, 4, 0), o.offset(8, 4, 4), Blocks.OAK_PLANKS.defaultBlockState());
+        hull.addAll(fillSet(level, o.offset(0, 5, 0), o.offset(0, 7, 4), Blocks.OAK_PLANKS.defaultBlockState()));
+        Rig rig = Rig.build(helper, hull, Blocks.OAK_PLANKS, true);
+        if (rig == null) return;
+        DeckRun run = new DeckRun(rig);
+        Cow[] walled = new Cow[1];
+        helper.onEachTick(rig::record);
+        helper.onEachTick(run::record);
+        helper.startSequence()
+                .thenWaitUntil(rig::demandReady)
+                .thenExecute(() -> {
+                    run.plain = deckCow(helper, level, new Vec3(o.getX() + 7.0, o.getY() + 5.0, o.getZ() + 1.5));
+                    walled[0] = deckCow(helper, level, new Vec3(o.getX() + 1.5, o.getY() + 5.0, o.getZ() + 3.5));
+                })
+                .thenWaitUntil(() -> run.demandAboard(run.plain, walled[0]))
+                .thenExecute(rig::release)
+                .thenWaitUntil(rig::demandSimulated)
+                .thenExecute(() -> {
+                    rig.hover();
+                    run.markStop();
+                    run.target = new Vec3(15.0, 0.0, 0.0);
+                    run.accel = 98.0;
+                })
+                .thenWaitUntil(() -> run.demandSpeed(14.0))
+                .thenWaitUntil(() -> helper.assertTrue(level.getGameTime() - run.stopTick >= 20, "a second after setting off"))
+                .thenExecute(() -> {
+                    ShipDeckMomentum.Throw open = ShipDeckMomentum.lastThrow(run.plain);
+                    ShipDeckMomentum.Throw held = ShipDeckMomentum.lastThrow(walled[0]);
+                    boolean aboard = rig.ref.equals(ShipEntities.standingOn(walled[0], 5));
+                    float health = walled[0].getHealth(), full = walled[0].getMaxHealth();
+                    rig.pin();
+                    report("ship that sets off hard, a cow before its wall", String.format(Locale.ROOT,
+                            "open deck thrown %s; before the wall thrown %s, health %.1f of %.1f, aboard %s | %s",
+                            describe(open), describe(held), health, full, aboard, rig.summary()));
+                    helper.assertTrue(open != null, "the cow on the open deck wasn't thrown when the raft set off at ten g");
+                    helper.assertTrue(held == null, "the cow before the wall was thrown into it: " + describe(held));
+                    helper.assertTrue(health >= full, "the cow before the wall was hurt: " + health + " of " + full);
+                    helper.assertTrue(aboard, "the cow before the wall isn't aboard any more");
+                    helper.succeed();
+                });
+    }
+
+    /**
      * The same raft with one cow on its bare deck, flown up to 8 m/s and braked back to rest, both
      * at half a g: under the grip, so the cow is never thrown and ends where it stood.
      */
