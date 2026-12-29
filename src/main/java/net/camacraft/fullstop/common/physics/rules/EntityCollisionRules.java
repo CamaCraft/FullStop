@@ -19,8 +19,8 @@ public class EntityCollisionRules {
         // Player and FireworkRocketEntity
         addRule((e1, e2) -> (e1 instanceof Player && e2 instanceof FireworkRocketEntity) || (e2 instanceof Player && e1 instanceof FireworkRocketEntity));
         // Two water animals swimming (fish, squid, dolphins): a school packs its fish close and they brush past each
-        // other all the time (the owner, 2026-10-13: Full Stop made Nice Catch's boiding fish collide). Vanilla's own
-        // push keeps them apart; a fish hitting anything else, or a body hitting a fish, still counts.
+        // other all the time, such as Nice Catch's boiding fish. Vanilla's own push keeps them apart; a fish hitting
+        // anything else, or a body hitting a fish, still counts.
         addRule((e1, e2) -> e1 instanceof WaterAnimal && e2 instanceof WaterAnimal && e1.isInWater() && e2.isInWater());
     }
 

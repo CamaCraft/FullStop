@@ -104,8 +104,8 @@ public final class ShipPistons {
     /**
      * How far short of the terrain a ship's own sticky piston pulls the ship (blocks). Its piston base is a moving block
      * with no physics shape while it retracts, and the ground can't be kicked out of the way: a hull that ended even a
-     * centimetre into the ground before the base turned solid was kicked by Valkyrien Skies, or (the owner's report) went
-     * on through the ground. It is set down this far above it and drops the rest once the base is solid.
+     * centimetre into the ground before the base turned solid would be kicked by Valkyrien Skies, or go on through the
+     * ground. It is set down this far above it and drops the rest once the base is solid.
      */
     static final double PULL_SHORT_TERRAIN = 0.05;
     /**
@@ -122,6 +122,12 @@ public final class ShipPistons {
      * the steps a glide no block waits for is held, and the longest any is held (four seconds).
      */
     static final int SETTLE_AFTER_SOLID_STEPS = 4, SETTLE_UNHELD_STEPS = 3, SETTLE_MAX_STEPS = 240;
+    /**
+     * A ship that weighs less than this share of what it did before its piston fired has little but moving blocks left
+     * (Valkyrien Skies counts one as 1 kg): a lone piston weighs 1 kg while its base moves. The air alone then throws and
+     * turns it, and it would keep that speed with its weight back, so {@link #steady} holds it to its line.
+     */
+    static final double FEATHER_SHARE = 0.1;
     /**
      * A ship a piston is moving meets what it is pushed against, or the head, at about the head's speed: contacts of
      * such a ship no faster than this (m/s) are the push itself, never a crash (no blocks broken, no hit), until
@@ -153,7 +159,7 @@ public final class ShipPistons {
          */
         double response = 1.0;
         /**
-         * The stop has been asked for: the next step reads where the ship came to rest. The server thread reads it too:
+         * The stop has been requested: the next step reads where the ship came to rest. The server thread reads it too:
          * from here on the blocks the piston moved may turn solid ({@link #holdsMovingBlock}).
          */
         volatile boolean stopping;
@@ -188,14 +194,20 @@ public final class ShipPistons {
 
         /** How far the ship goes (blocks): a block, or its share of one when two ships push off each other. */
         final double distance;
+        /** What the ship weighed when the piston fired (kg), and whether it has been next to weightless since ({@link #FEATHER_SHARE}). */
+        final double mass;
+        boolean feather;
+        /** The ship's speed across the piston and its spin when the glide began: what {@link #steady} holds. */
+        final org.joml.Vector3d across = new org.joml.Vector3d(), spin = new org.joml.Vector3d();
 
-        Glide(ServerLevel level, Vec3 direction, double distance, double launch) {
+        Glide(ServerLevel level, Vec3 direction, double distance, double launch, double mass) {
             this.level = level;
             this.dx = direction.x;
             this.dy = direction.y;
             this.dz = direction.z;
             this.distance = distance;
             this.launch = launch;
+            this.mass = mass;
         }
     }
 
@@ -281,7 +293,11 @@ public final class ShipPistons {
             g.anchor = body.toShip(new org.joml.Vector3d(p));
             g.before = along;
             g.response = lastResponse;
+            g.across.set(v).sub(along * g.dx, along * g.dy, along * g.dz);
+            body.angularVelocity(g.spin);
         }
+        if (mass < FEATHER_SHARE * g.mass) g.feather = true;
+        if (g.feather) steady(body, g, v, along, mass, dt);
         org.joml.Vector3d at = body.toWorld(new org.joml.Vector3d(g.anchor));
         double travelled = (at.x - g.from.x) * g.dx + (at.y - g.from.y) * g.dy + (at.z - g.from.z) * g.dz;
         if (!Double.isFinite(travelled)) {
@@ -366,6 +382,17 @@ public final class ShipPistons {
         if (Math.abs(change) <= 1.0e-4) return;
         org.joml.Vector3d force = new org.joml.Vector3d(g.dx, g.dy, g.dz).mul(mass * change / dt);
         if (Double.isFinite(force.x) && Double.isFinite(force.y) && Double.isFinite(force.z)) body.applyForce(force);
+    }
+
+    /** Gives the ship back the speed across the piston and the spin it had when the glide began. */
+    private static void steady(net.camacraft.camafy.compat.vs.PhysBody body, Glide g, org.joml.Vector3d v, double along, double mass, double dt) {
+        org.joml.Vector3d force = new org.joml.Vector3d(g.across).sub(v).add(along * g.dx, along * g.dy, along * g.dz).mul(mass / dt);
+        if (Double.isFinite(force.x) && Double.isFinite(force.y) && Double.isFinite(force.z)) body.applyForce(force);
+        org.joml.Vector3d turn = new org.joml.Vector3d(g.spin).sub(body.angularVelocity(new org.joml.Vector3d()));
+        double gap = turn.length();
+        if (!(gap > 1.0e-6)) return;
+        double inertia = body.inertiaAbout(new org.joml.Vector3d(turn).div(gap));
+        if (inertia > 0.0 && Double.isFinite(inertia)) body.applyTorque(turn.mul(inertia / dt));
     }
 
     /** The glide is over: where the move ended. */
@@ -481,9 +508,9 @@ public final class ShipPistons {
      * Mixin hook ({@code PistonMovingBlockEntity.tick}): whether the moving block at {@code pos} waits this tick, still
      * moving, for a ship it pushes (or a retracting base, for a ship it pulls) to glide clear. A moving piston has no
      * physics shape (Camafy), the finished block has: turned solid inside the ship's hull, or inside the wall a ship's own
-     * piston pushes against, it flung the ship in any direction. That happened whenever the server ran ticks back to back (catching up after a lag spike) and
-     * finished the two-tick stroke before a single physics step had moved the ship. It waits until the ship's stop has been
-     * asked for (the ship is where it ends; it is held there until the block is solid, {@link #glide}). Server side only.
+     * piston pushes against, it would fling the ship in any direction. That happens whenever the server runs ticks back to
+     * back (catching up after a lag spike) and finishes the two-tick stroke before a single physics step has moved the
+     * ship. It waits until the ship's stop has been requested (the ship is where it ends; it is held there until the block is solid, {@link #glide}). Server side only.
      */
     public static boolean holdsMovingBlock(net.minecraft.world.level.Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel server)) return false;
@@ -693,7 +720,7 @@ public final class ShipPistons {
         ensureHook();
         distance = pull ? Math.max(0.0, distance - pullShort) : distance + PUSH_CLEARANCE;
         if (delay <= 0) {
-            GLIDES.put(ship.id(), new Glide(level, direction, distance, Math.max(0.0, launch)));
+            GLIDES.put(ship.id(), new Glide(level, direction, distance, Math.max(0.0, launch), mass));
             STARTED.add(ship.id());
         } else {
             WAITING.computeIfAbsent(level, l -> new ArrayList<>()).add(new Waiting(ship.id(), direction, distance, now + delay));
@@ -729,7 +756,7 @@ public final class ShipPistons {
                 if (w.startTick() > now) continue;
                 it.remove();
                 ShipRef ship = Ships.byId(level, w.shipId());
-                if (ship != null && !ship.isStatic()) GLIDES.put(w.shipId(), new Glide(level, w.direction(), w.distance(), 0.0));
+                if (ship != null && !ship.isStatic()) GLIDES.put(w.shipId(), new Glide(level, w.direction(), w.distance(), 0.0, ship.physicalMass()));
             }
         }
         // a stopped glide's blocks are solid once none of them is a moving block any more: then it may let the ship go

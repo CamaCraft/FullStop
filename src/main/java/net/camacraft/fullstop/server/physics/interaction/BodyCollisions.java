@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.camacraft.camafy.compat.gravity.Gravity;
 import net.camacraft.camafy.compat.gravity.GravityFrame;
+import net.camacraft.camafy.compat.vs.ShipEntities;
+import net.camacraft.camafy.compat.vs.ShipRef;
 import net.camacraft.camafy.minigame.MatchPolicies;
 import net.camacraft.camafy.physics.EntityStack;
 import net.camacraft.camafy.physics.PhysicsAspect;
@@ -165,6 +167,8 @@ public final class BodyCollisions {
     private static final class State {
         /** Where each ride stack that could be a body was at the end of the last pass (world), by entity id. */
         Int2ObjectOpenHashMap<Vec3> ends = new Int2ObjectOpenHashMap<>();
+        /** The place on a ship each player's client had named by then ({@link ShipEntities#reportedOnShip}), by entity id. */
+        Int2ObjectOpenHashMap<Vec3> places = new Int2ObjectOpenHashMap<>();
         long tick = Long.MIN_VALUE;
         /** Pairs that just collided, and the game time until which they can't again. */
         final Long2LongOpenHashMap cooling = new Long2LongOpenHashMap();
@@ -195,9 +199,12 @@ public final class BodyCollisions {
         final GravityFrame frame;
         @Nullable
         final FullStopCapability cap;
+        /** The place on a ship its client had named a tick ago. */
+        @Nullable
+        final Vec3 placeBefore;
 
         Body(Entity root, AABB box, Vec3 move, Vec3 velocity, Vec3 carried, Vec3 own, double kg, boolean clientMoved,
-             boolean grounded, boolean weightless, GravityFrame frame, @Nullable FullStopCapability cap) {
+             boolean grounded, boolean weightless, GravityFrame frame, @Nullable FullStopCapability cap, @Nullable Vec3 placeBefore) {
             this.root = root;
             this.box = box;
             this.move = move;
@@ -210,6 +217,29 @@ public final class BodyCollisions {
             this.weightless = weightless;
             this.frame = frame;
             this.cap = cap;
+            this.placeBefore = placeBefore;
+        }
+
+        /**
+         * The body as the deck it stands on has it: with its own motion over the deck alone, and a player in the place on the
+         * ship their client names. In the world a player's speed is measured by their client, a mob's by how far the ship took
+         * it this tick (an uneven share of the ship's way), and a player's place here is ticks old: a player lying still
+         * beside an empty boat on a ship at 60 m/s "met" it at 16 m/s, and both were flung off the deck.
+         */
+        Body over(ShipRef deck) {
+            Vec3 named = clientMoved ? ShipEntities.reportedOnShip(root) : null;
+            Vec3 at = named == null ? null : deck.toWorld(named);
+            AABB there = at == null ? box : box.move(at.subtract(root.position()));
+            // (a client's moves come in none, one or several a tick: its path is all of them)
+            Vec3 from = at == null || placeBefore == null || placeBefore.distanceToSqr(named) > 32.0 * 32.0 ? null : deck.toWorld(placeBefore);
+            Vec3 path = from != null ? at.subtract(from) : own.scale((clientMoved ? moves() : FullStopCapability.stretchOf(root)) / 20.0);
+            return new Body(root, there, path, own, clientMoved ? own : carried, own, kg, clientMoved, grounded, weightless, frame, cap, null);
+        }
+
+        /** About how many of its client's moves are in this tick's move. */
+        private double moves() {
+            double speed = velocity.lengthSqr();
+            return speed < 1.0 ? 1.0 : Math.max(0.0, Math.rint(20.0 * move.dot(velocity) / speed));
         }
 
         AABB startBox() {
@@ -242,8 +272,10 @@ public final class BodyCollisions {
         }
         State state = STATES.computeIfAbsent(level, l -> new State());
         long now = level.getGameTime();
-        Int2ObjectOpenHashMap<Vec3> before = state.tick == now - 1 ? state.ends : new Int2ObjectOpenHashMap<>();
-        Int2ObjectOpenHashMap<Vec3> ends = new Int2ObjectOpenHashMap<>();
+        boolean lastTick = state.tick == now - 1;
+        Int2ObjectOpenHashMap<Vec3> before = lastTick ? state.ends : new Int2ObjectOpenHashMap<>();
+        Int2ObjectOpenHashMap<Vec3> placesBefore = lastTick ? state.places : new Int2ObjectOpenHashMap<>();
+        Int2ObjectOpenHashMap<Vec3> ends = new Int2ObjectOpenHashMap<>(), places = new Int2ObjectOpenHashMap<>();
         double minSpeed = SERVER.entityCollisionMinSpeed.get();
         // a pair closes at most as fast as its two speeds together: one of them brings at least half
         double moverSpeed = minSpeed * 0.5;
@@ -253,15 +285,19 @@ public final class BodyCollisions {
         double rideSpeed = riding.enabled() ? Math.min(minSpeed, riding.minSpeed()) : minSpeed;
         double riderMoverSpeed = Math.min(moverSpeed, rideSpeed);
         // Bodies are worked out only for the stacks that move fast enough to start a collision (the movers) and for
-        // those a mover comes near: every stack's body every tick was most of this pass's cost among many mobs (the
-        // owner's main pack, 1,479 entities: 3.5% of the server thread), nearly all of it for mobs strolling about.
-        Bodies bodies = new Bodies(before);
+        // those a mover comes near: every stack's body every tick is most of this pass's cost among many mobs, nearly
+        // all of it for mobs strolling about.
+        Bodies bodies = new Bodies(before, placesBefore);
         List<Body> movers = new ArrayList<>();
         // a stack that isn't a mover moved less than this in the tick (its speed, and so its move, is under moverSpeed)
         double longestMove = moverSpeed / 20.0;
         for (Entity entity : level.getAllEntities()) {
             if (entity.isPassenger() || !mayBeBody(entity)) continue;
             ends.put(entity.getId(), entity.position());
+            if (entity instanceof ServerPlayer) {
+                Vec3 named = ShipEntities.reportedOnShip(entity);
+                if (named != null) places.put(entity.getId(), named);
+            }
             double need = riding.mayRide(entity) ? riderMoverSpeed : moverSpeed;
             if (!net.camacraft.fullstop.common.physics.PerfSwitches.eagerBodies() && quickSpeed(entity, before) < need) continue;
             Body body = bodies.of(entity);
@@ -270,6 +306,7 @@ public final class BodyCollisions {
             longestMove = Math.max(longestMove, body.move.length());
         }
         state.ends = ends;
+        state.places = places;
         state.tick = now;
         if (now % 100L == 0L) state.cooling.long2LongEntrySet().removeIf(e -> e.getLongValue() <= now);
         if (movers.isEmpty()) return;
@@ -312,12 +349,13 @@ public final class BodyCollisions {
 
     /** This tick's bodies, each worked out the first time it's asked for (null ones remembered too). */
     private static final class Bodies {
-        private final Int2ObjectOpenHashMap<Vec3> before;
+        private final Int2ObjectOpenHashMap<Vec3> before, placesBefore;
         private final Int2ObjectOpenHashMap<Body> known = new Int2ObjectOpenHashMap<>();
         private final it.unimi.dsi.fastutil.ints.IntOpenHashSet none = new it.unimi.dsi.fastutil.ints.IntOpenHashSet();
 
-        Bodies(Int2ObjectOpenHashMap<Vec3> before) {
+        Bodies(Int2ObjectOpenHashMap<Vec3> before, Int2ObjectOpenHashMap<Vec3> placesBefore) {
             this.before = before;
+            this.placesBefore = placesBefore;
         }
 
         /** The body of the ride stack whose root is {@code root} this tick, or null when it isn't one. */
@@ -326,7 +364,7 @@ public final class BodyCollisions {
             int id = root.getId();
             Body body = known.get(id);
             if (body != null || none.contains(id)) return body;
-            body = root.isPassenger() ? null : body(root, before);
+            body = root.isPassenger() ? null : body(root, before, placesBefore.get(id));
             if (body == null) none.add(id);
             else known.put(id, body);
             return body;
@@ -368,7 +406,7 @@ public final class BodyCollisions {
     }
 
     @Nullable
-    private static Body body(Entity root, Int2ObjectOpenHashMap<Vec3> before) {
+    private static Body body(Entity root, Int2ObjectOpenHashMap<Vec3> before, @Nullable Vec3 placeBefore) {
         if (!mayBeBody(root)) return null;
         boolean fallingBlock = root instanceof FallingBlockEntity;
         if (DamageImmunityRules.unphysableIgnoringAi(root) || root.isSpectator()) return null;
@@ -411,7 +449,7 @@ public final class BodyCollisions {
         // a block in flight weighs what its block weighs (Valkyrien Skies' mass for it, or a tonne)
         double kg = root instanceof FallingBlockEntity falling ? ShipMaterials.massKg(falling.getBlockState())
                 : ShipContactPhysics.bodyKg(root);
-        return new Body(root, box, move, velocity, carried, own, kg, clientMoved, root.onGround(), weightless, frame, cap);
+        return new Body(root, box, move, velocity, carried, own, kg, clientMoved, root.onGround(), weightless, frame, cap, placeBefore);
     }
 
     /** Whether this member of a ride stack lets the stack collide: awake, not a spectator, not another mod's, not in a ship's seat. */
@@ -449,6 +487,12 @@ public final class BodyCollisions {
         if (a.root instanceof AbstractMinecart && b.root instanceof AbstractMinecart) return null;
         // pairs that never collide: two fish swimming in a school
         if (EntityCollisionRules.shouldIgnoreCollision(a.root, b.root)) return null;
+        // two bodies on the same deck meet there
+        ShipRef deck = ShipCompat.carryingShip(a.root);
+        if (deck != null && deck.equals(ShipCompat.carryingShip(b.root))) {
+            a = a.over(deck);
+            b = b.over(deck);
+        }
         SweptBoxes.Touch touch = SweptBoxes.first(a.startBox(), a.move, b.startBox(), b.move);
         if (touch == null) return null;
         double t = touch.t();

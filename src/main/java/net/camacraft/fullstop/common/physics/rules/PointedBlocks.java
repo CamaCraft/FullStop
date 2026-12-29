@@ -64,9 +64,7 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
 
 /**
  * Pointed blocks, from data: running, falling or being driven into a block's point hurts more the faster it is met
- * ({@code pointedBlocks} in the server config). The owner, 2026-10-24: "FullStop should have another data driven thing
- * ... for pointed things like drip-stone etc, but also the bamboo spikes from supplementaries. Moving faster into the
- * spikes should deal more damage, same as a ship with spikes moving faster when hitting an entity."
+ * ({@code pointedBlocks} in the server config): dripstone, Supplementaries' bamboo spikes and the like, on ships too.
  *
  * <p><b>Data:</b> {@code data/<namespace>/fullstop/pointed_blocks/<name>.json}, one rule per file:
  * <pre>{@code
@@ -96,7 +94,7 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * <p><b>Landings:</b> a point that stands up along the body's own up (its gravity frame) hurts a body that comes down on
  * it from the rule's least speed, whatever the body's speed across (a sprint-jump onto a tip lands on it as squarely as
  * a drop does), found from what holds its feet when the rays missed it ({@link #withLanding}): the rays take floors only
- * from 10 m/s down and can pass beside a narrow tip, so before 2.0.13 a hop onto a dripstone tip never met its point.
+ * from 10 m/s down and can pass beside a narrow tip, so by the rays alone a hop onto a dripstone tip never meets it.
  * With the vanilla fall curve (the default) a landing costs vanilla's stalagmite for the fall that lands at that speed,
  * {@code (blocks + 2 - safeFallDistance) * multiplier}, and at least a point ({@link #LANDING_LEAST}). Only the point's
  * own face counts: a body that strikes the side of a vertical point, or lands on the floor beside it, meets a plain

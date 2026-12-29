@@ -36,8 +36,8 @@ import java.util.List;
 import static net.camacraft.fullstop.FullStopConfig.SERVER;
 
 /**
- * The stonecutter's saw cuts what stands on it (2.0.11; the owner's wish: the cutter hurts, slows, sounds like a saw and
- * gives Majrusz's bleeding). Vanilla's stonecutter has no entity hook of its own, so {@code StonecutterSawMixin} gives
+ * The stonecutter's saw cuts what stands on it: it hurts, slows, sounds like a saw and gives Majrusz's bleeding.
+ * Vanilla's stonecutter has no entity hook of its own, so {@code StonecutterSawMixin} gives
  * it an {@code entityInside} that comes here: it runs only for bodies whose box overlaps a stonecutter's cell (the game
  * calls a block's {@code entityInside} for every block a moving body overlaps), and returns at once unless the body
  * stands on the blade.
@@ -55,7 +55,7 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * players, armor stands and bodies that can't be hurt are never cut; mobs only with {@code hurtsMobs}. Everything is in
  * the server config's {@code Hazards.stonecutter} section; {@code enabled} switches it off.
  *
- * <p>The effects are given without particles (2.0.12, {@code effectParticles} off by default): no swirls round the body,
+ * <p>The effects are given without particles ({@code effectParticles} off by default): no swirls round the body,
  * the icon still shows. Majrusz's bleeding throws blood drops of its own from every bleeding body; those stay.
  */
 public final class StonecutterHazard {

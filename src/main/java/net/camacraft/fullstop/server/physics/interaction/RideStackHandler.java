@@ -27,7 +27,7 @@ import java.util.UUID;
  *       stacked on a cow pushes the lower one under.</li>
  * </ul>
  *
- * The mount-panic reaction ("it's scared you jumped on it") lives in
+ * The mount-panic reaction (a mob is scared when somebody lands on it) lives in
  * {@link EntityRiding} ({@code entityRidingMountPanic}) — it applies only to
  * FullStop's landing mounts, never to saddled riding.
  */
@@ -47,8 +47,7 @@ public final class RideStackHandler {
 
     /**
      * Mobs carrying the ride-weight modifier (server thread only). It is transient (never saved), so a mob outside
-     * this set has none: a mob that carries nothing skips the attribute map altogether (2026-10-23: the speed
-     * attribute and its modifier were looked up for every mob every tick, 65 ms of every 30 s with 400 mobs).
+     * this set has none: a mob that carries nothing skips the attribute map altogether, saving a lookup per mob per tick.
      */
     private static final java.util.Set<Mob> SLOWED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 

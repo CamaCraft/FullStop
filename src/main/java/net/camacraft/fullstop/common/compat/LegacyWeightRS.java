@@ -1,9 +1,9 @@
 package net.camacraft.fullstop.common.compat;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
-import com.electronwill.nightconfig.core.io.WritingMode;
 import com.mojang.logging.LogUtils;
 import net.camacraft.camafy.compat.ModPresence;
+import net.camacraft.camafy.config.ConfigMigrator;
 import net.camacraft.camafy.weight.WeightConfig;
 import net.camacraft.fullstop.FullStopConfig;
 import net.minecraftforge.common.ForgeConfigSpec;
@@ -91,42 +91,39 @@ public final class LegacyWeightRS {
 
     /**
      * ModConfigEvent.Loading: a world's FullStop server config that hasn't had the import yet gets
-     * WeightRS's ship-weight settings, written to the file in ONE save together with
-     * {@code configVersion}; Forge's file watcher then reloads it. (Setting the loaded values
-     * one by one instead would race: Forge autosaves after every set while its watcher reloads
-     * the file on another thread.)
+     * WeightRS's ship-weight settings, in one step together with {@code configVersion}.
      */
     public static void onServerConfigLoading(ModConfig config) {
-        if (config.getSpec() != FullStopConfig.SERVER_SPEC) return;
-        if (FullStopConfig.SERVER.configVersion.get() >= IMPORTED_VERSION) return;
+        if (config.getSpec() != FullStopConfig.SERVER_SPEC || !(config.getConfigData() instanceof CommentedFileConfig loaded)) return;
         Path legacy = legacyFile();
         if (legacy == null) return;
-        Path target = config.getFullPath();
-        if (target == null || !Files.isRegularFile(target)) return;
+        int imported = importInto(loaded, legacy);
+        if (imported >= 0) LOGGER.info("[FullStop] Imported {} WeightRS ship-weight setting(s) into {}", imported, loaded.getNioPath());
+    }
 
-        int changed = 0;
-        try (CommentedFileConfig old = CommentedFileConfig.builder(legacy).build();
-             CommentedFileConfig file = CommentedFileConfig.builder(target)
-                     .preserveInsertionOrder().writingMode(WritingMode.REPLACE).build()) {
-            old.load();
-            file.load();
-            for (Map.Entry<List<String>, ForgeConfigSpec.ConfigValue<?>> entry : keyMap().entrySet()) {
-                ForgeConfigSpec.ConfigValue<?> value = entry.getValue();
-                Object fallback = value.getDefault();
-                Object current = convert(file.get(value.getPath()), fallback);
-                if (current != null && !current.equals(fallback)) continue; // tuned here already
-                Object candidate = convert(old.get(entry.getKey()), fallback);
-                if (candidate == null || candidate.equals(fallback) || !valid(value, candidate)) continue;
-                file.set(value.getPath(), candidate);
-                changed++;
+    /** How many settings of the old file this one took, or -1 when it had them before or couldn't be changed. */
+    public static int importInto(CommentedFileConfig loaded, Path legacy) {
+        int[] imported = {0};
+        List<String> version = FullStopConfig.SERVER.configVersion.getPath();
+        boolean changed = ConfigMigrator.edit(loaded, FullStopConfig.SERVER_SPEC, file -> {
+            if (file.getIntOrElse(version, 0) >= IMPORTED_VERSION) return false;
+            try (CommentedFileConfig old = CommentedFileConfig.builder(legacy).build()) {
+                old.load();
+                for (Map.Entry<List<String>, ForgeConfigSpec.ConfigValue<?>> entry : keyMap().entrySet()) {
+                    ForgeConfigSpec.ConfigValue<?> value = entry.getValue();
+                    Object fallback = value.getDefault();
+                    Object current = convert(file.get(value.getPath()), fallback);
+                    if (current != null && !current.equals(fallback)) continue; // tuned here already
+                    Object candidate = convert(old.get(entry.getKey()), fallback);
+                    if (candidate == null || candidate.equals(fallback) || !valid(value, candidate)) continue;
+                    file.set(value.getPath(), candidate);
+                    imported[0]++;
+                }
             }
-            file.set(FullStopConfig.SERVER.configVersion.getPath(), IMPORTED_VERSION);
-            file.save();
-        } catch (Exception e) {
-            LOGGER.warn("[FullStop] Couldn't import WeightRS's ship-weight settings into {}", target, e);
-            return;
-        }
-        LOGGER.info("[FullStop] Imported {} WeightRS ship-weight setting(s) into {}", changed, target);
+            file.set(version, IMPORTED_VERSION);
+            return true;
+        });
+        return changed ? imported[0] : -1;
     }
 
     @Nullable

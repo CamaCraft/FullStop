@@ -45,21 +45,19 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 
 /**
- * Landing on a mob, a boat or a minecart rides it (Entity Riding, {@code EntityRiding}; the owner, 2026-10-17: "The
- * old one had the ability to jump onto an entity to ride it ... I'd like the entity riding to be re-implemented for
- * the new one"). A fake player is dropped straight down at a steady speed, moved each tick the way its client would
- * move it (a fake player never moves by itself): onto a cow it rides it and the cow panics; crouching it doesn't;
- * faster than {@code entityRidingMaxSpeed} it crushes the cow instead; onto a chicken (lighter than the player) it
- * crushes it; onto a boat it rides it. A cow dropped onto a standing player never rides it (only players ride by
- * default), nor does a pig dropped onto a cow; with {@code entityRidingMobRiders} on the pig does, and after getting
- * off it mounts nothing for the dismount cooldown.
+ * Landing on a mob, a boat or a minecart rides it (Entity Riding, {@code EntityRiding}). A fake player is dropped
+ * straight down at a steady speed, moved each tick the way its client would move it (a fake player never moves by
+ * itself): onto a cow it rides it and the cow panics; crouching it doesn't; faster than {@code entityRidingMaxSpeed}
+ * it crushes the cow instead; onto a chicken (lighter than the player) it crushes it; onto a boat it rides it. A cow
+ * dropped onto a standing player never rides it (only players ride by default), nor does a pig dropped onto a cow;
+ * with {@code entityRidingMobRiders} on the pig does, and after getting off it mounts nothing for the dismount cooldown.
  *
- * <p>What a landing never rides (2.0.18, {@code RideBlacklist}): a mob of the tag {@code #fullstop:riding_blacklist} (an
- * warden), one in the config list by id, by wildcard or by tag, an enderman, a summon, the rider's own pet, an NPC, a boss,
- * a solid, an invisible, a smaller or a passenger-refusing mob (cows of classes made here for the rule); a summoned or owned horse, somebody
- * else's pet, a tagged mob in {@code entityRidingAllowed} and a summon with its rule switched off are ridden. The lists'
- * answer follows a config change and a data-pack reload. A landing is the lander's own: a cow thrown up under a player
- * hanging still, and a flat hoverer inside the body of a player landing a hop, are not ridden.
+ * <p>What a landing never rides ({@code RideBlacklist}): a mob of the tag {@code #fullstop:riding_blacklist} (a warden),
+ * one in the config list by id, by wildcard or by tag, an enderman, a summon, the rider's own pet, an NPC, a boss, a
+ * solid, an invisible, a smaller or a passenger-refusing mob (cows of classes made here for the rule); a summoned or
+ * owned horse, somebody else's pet, a tagged mob in {@code entityRidingAllowed} and a summon with its rule switched off
+ * are ridden. The lists' answer follows a config change and a data-pack reload. A landing is the lander's own: a cow
+ * thrown up under a player hanging still, and a flat hoverer inside the body of a player landing a hop, are not ridden.
  *
  * <p>Opt-in with the rest of FullStop's game tests: {@code gradlew runGameTestServer -PshipTests -PtestOnly=EntityRidingTests}.
  */

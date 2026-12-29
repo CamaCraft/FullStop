@@ -112,12 +112,11 @@ public final class ShipInertia {
     /**
      * The ship's PHYSICAL inertia tensor in ship axes and world lengths: what VS's physics body answers to. The
      * cached tensor is read on the physics side, where VS 2.4.11 already reports a scaled ship's scaled body (mass
-     * times the cube of the scale, moments times the fifth power: measured, a one-block oak ship at 0.25 reads
-     * 0.157 kg m² there, the value its physics engine holds), so it is used as read. (Scaling it again, as an
-     * earlier change did, made a quarter-scale ship 1024 times too easy to turn in these sums.) The fallback box
+     * times the cube of the scale, moments times the fifth power), so it is used as read; scaling it again would make a
+     * scaled-down ship far too easy to turn in these sums. The fallback box
      * is built from {@code massKg}, which callers pass as the physical mass ({@code ShipRef.physicalMass()}), over
-     * the blocks' spans in world lengths (times the scale). The quarter-scale launch the owner saw was VS's own air
-     * drag on scaled ships; Camafy 0.1.18 replaces it (see Camafy's ScaledShipPhysics).
+     * the blocks' spans in world lengths (times the scale). VS's own air drag on scaled ships can launch them; Camafy
+     * replaces it (see Camafy's ScaledShipPhysics).
      */
     @Nullable
     private static Matrix3d tensor(ShipRef ship, double massKg) {

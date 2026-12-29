@@ -14,6 +14,7 @@ import net.camacraft.fullstop.FullStopConfig;
 import net.camacraft.fullstop.common.capability.FullStopCapability;
 import net.camacraft.fullstop.common.physics.math.VelocityMath;
 import net.camacraft.fullstop.common.physics.rules.SpinDizziness;
+import net.camacraft.fullstop.server.physics.interaction.BodyCollisions;
 import net.camacraft.fullstop.server.physics.ship.ShipContactPhysics;
 import net.camacraft.fullstop.server.physics.ship.ShipEntityHits;
 import net.minecraft.core.BlockPos;
@@ -959,6 +960,126 @@ public final class ShipBodyTests {
                     helper.assertTrue(Math.abs(launch[0] - expected) <= 0.1 * expected, "the boat was launched at "
                             + fmt(launch[0]) + " m/s, the rule says " + fmt(expected));
                     helper.assertTrue(rider[0].getHealth() < health[0], "the villager in the boat took no share of the hit");
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * A cow gets out of a boat that stands on a raft flying at 20 m/s and is set down on the deck beside it: both stay
+     * where they are aboard. The raft's own speed is not handed to them, and Valkyrien Skies doesn't leave the cow out of
+     * the tick it got out in (the deck then moved on a whole step under it, a block here).
+     */
+    @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
+    public static void gettingOutOfABoatOnAFlyingRaftKeepsBothOnTheirSpot(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos o = lane(helper, 17);
+        Rig rig = Rig.build(helper, fillSet(level, o.offset(0, 4, 0), o.offset(8, 4, 8), Blocks.OAK_PLANKS.defaultBlockState()),
+                Blocks.OAK_PLANKS, true);
+        if (rig == null) return;
+        Entity[] boat = new Entity[1];
+        Mob[] rider = new Mob[1];
+        Vec3[] spot = new Vec3[2];
+        double[] strayed = new double[2];
+        boolean[] flying = {false};
+        helper.onEachTick(rig::record);
+        helper.onEachTick(() -> {
+            if (flying[0]) rig.cruise(new Vec3(20.0, 0.0, 0.0), 10.0);
+            if (spot[0] == null) return;
+            Vec3 cow = rig.ref.toShip(rider[0].position()), hull = rig.ref.toShip(boat[0].position());
+            strayed[0] = Math.max(strayed[0], cow.subtract(spot[0]).horizontalDistance());
+            strayed[1] = Math.max(strayed[1], hull.subtract(spot[1]).horizontalDistance());
+        });
+        helper.startSequence()
+                .thenWaitUntil(rig::demandReady)
+                .thenExecute(() -> {
+                    boat[0] = EntityType.BOAT.create(level);
+                    helper.assertTrue(boat[0] != null, "no boat");
+                    boat[0].moveTo(o.getX() + 4.5, o.getY() + 5.0, o.getZ() + 4.5, -90.0f, 0.0f);
+                    level.addFreshEntity(boat[0]);
+                    rider[0] = cow(level, boat[0].position());
+                    rider[0].setNoGravity(false);
+                    helper.assertTrue(rider[0].startRiding(boat[0], true), "the cow wouldn't get in the boat");
+                })
+                .thenWaitUntil(() -> helper.assertTrue(rig.ref.equals(ShipEntities.standingOn(boat[0], 1)), "the boat isn't aboard yet"))
+                .thenExecute(rig::release)
+                .thenWaitUntil(rig::demandSimulated)
+                .thenExecute(() -> {
+                    rig.hover();
+                    flying[0] = true;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(rig.ref.velocity().x > 18.0, "the raft isn't up to speed yet"))
+                .thenExecute(() -> {
+                    rider[0].stopRiding();
+                    // (the game sets it on top of the boat, and bodies that touch each other are another matter: Camafy's
+                    // vs_ship_carry keeps those aboard)
+                    rider[0].setPos(boat[0].getX(), boat[0].getY(), boat[0].getZ() + 2.0);
+                    spot[0] = rig.ref.toShip(rider[0].position());
+                    spot[1] = rig.ref.toShip(boat[0].position());
+                })
+                .thenIdle(30)
+                .thenExecute(() -> {
+                    report("a cow gets out of a boat on a raft at 20 m/s", String.format(Locale.ROOT,
+                            "raft %.1f m/s, the cow strayed %.2f blocks from its spot on the deck, the boat %.2f",
+                            rig.ref.velocity().x, strayed[0], strayed[1]));
+                    rig.pin();
+                    helper.assertTrue(strayed[0] < 0.4, "the cow strayed " + fmt(strayed[0]) + " blocks from where it got out");
+                    helper.assertTrue(strayed[1] < 0.4, "the boat strayed " + fmt(strayed[1]) + " blocks");
+                    helper.succeed();
+                });
+    }
+
+    /**
+     * Two cows on a raft at 20 m/s. While they stand there they never meet, whatever the raft's speed. Then one is thrown
+     * at the other: they meet at the speed over the deck, the raft's own left out, and part by the two-body law.
+     */
+    @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
+    public static void twoCowsOnAFlyingRaftMeetAtTheirSpeedOverTheDeck(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos o = lane(helper, 18);
+        Rig rig = Rig.build(helper, fillSet(level, o.offset(0, 4, 0), o.offset(10, 4, 6), Blocks.OBSIDIAN.defaultBlockState()),
+                Blocks.OBSIDIAN, true);
+        if (rig == null) return;
+        Mob[] cows = new Mob[2];
+        boolean[] flying = {false};
+        helper.onEachTick(rig::record);
+        helper.onEachTick(() -> {
+            if (flying[0]) rig.cruise(new Vec3(20.0, 0.0, 0.0), 10.0);
+        });
+        helper.startSequence()
+                .thenWaitUntil(rig::demandReady)
+                .thenExecute(() -> {
+                    for (int i = 0; i < 2; i++) {
+                        cows[i] = cow(level, new Vec3(o.getX() + 3.5 + 2.0 * i, o.getY() + 5.0, o.getZ() + 3.5));
+                        cows[i].setNoGravity(false);
+                    }
+                })
+                .thenWaitUntil(() -> helper.assertTrue(rig.ref.equals(ShipEntities.standingOn(cows[0], 1))
+                        && rig.ref.equals(ShipEntities.standingOn(cows[1], 1)), "the cows aren't aboard yet"))
+                .thenExecute(rig::release)
+                .thenWaitUntil(rig::demandSimulated)
+                .thenExecute(() -> {
+                    rig.hover();
+                    flying[0] = true;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(rig.ref.velocity().x > 18.0, "the raft isn't up to speed yet"))
+                .thenExecute(() -> {
+                    helper.assertTrue(BodyCollisions.last(cows[0]) == null && BodyCollisions.last(cows[1]) == null,
+                            "two cows standing on the deck collided: " + BodyCollisions.last(cows[0]));
+                    cows[0].setDeltaMovement(1.5, 0.0, 0.0);
+                    cows[0].hasImpulse = true;
+                })
+                .thenWaitUntil(() -> helper.assertTrue(BodyCollisions.last(cows[0]) != null, "the thrown cow hasn't met the other yet"))
+                .thenExecute(() -> {
+                    BodyCollisions.Record a = BodyCollisions.last(cows[0]), b = BodyCollisions.last(cows[1]);
+                    String out = String.format(Locale.ROOT, "raft %.1f m/s, closing %.1f m/s, carried %.1f and %.1f m/s, pushed %.1f and %.1f m/s",
+                            rig.ref.velocity().x, a.closing(), a.before().x, b.before().x, a.change().x, b.change().x);
+                    report("a cow thrown at 30 m/s at another on a raft at 20 m/s", out);
+                    flying[0] = false;
+                    rig.pin();
+                    helper.assertTrue(Math.abs(a.closing() - 30.0) < 2.0, "not the speed over the deck: " + out);
+                    helper.assertTrue(Math.abs(b.before().x) < 2.0, "the standing cow carries the raft's speed: " + out);
+                    helper.assertTrue(a.change().x < -5.0 && b.change().x > 5.0 && Math.abs(a.change().x + b.change().x) < 1.0,
+                            "they didn't part by the two-body law: " + out);
                     helper.succeed();
                 });
     }

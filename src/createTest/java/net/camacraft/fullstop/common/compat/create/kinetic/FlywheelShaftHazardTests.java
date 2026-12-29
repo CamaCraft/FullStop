@@ -24,10 +24,9 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * Create's flywheel and bare shafts in Create Catastrophes (the owner, 2026-10-12: "it appears the flywheel from create
- * isn't dangerous at all. Additionally, standing on a spinning shaft should push the player or entity in the direction it's
- * turning"), against the real Create 6.0.8, with pigs of 1000 health. A flywheel's rim (1.37 from its axis) acts as a
- * single gear's teeth by its spin; a bare shaft drags what stands on it along its turning surface. Run:
+ * Create's flywheel and bare shafts in Create Catastrophes, against the real Create 6.0.8, with pigs of 1000 health. A
+ * flywheel's rim (1.37 from its axis) acts as a single gear's teeth by its spin; a bare shaft drags what stands on it
+ * along its turning surface. Run:
  * {@code gradlew runGameTestServer -PshipTests -Pcreate -PtestOnly=FlywheelShaftHazardTests -PgameTestDir=run-gametest-create}.
  */
 @GameTestHolder(FullStop.MODID)

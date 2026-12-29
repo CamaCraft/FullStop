@@ -13,6 +13,7 @@ import net.camacraft.fullstop.common.compat.ShipCompat;
 import net.camacraft.fullstop.common.handler.PacketHandler;
 import net.camacraft.fullstop.common.network.ShipReleasePacket;
 import net.camacraft.fullstop.common.physics.rules.PhysicsClaims;
+import net.camacraft.fullstop.common.physics.PlayerLandingBounce;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -107,6 +108,8 @@ public final class ClientShipRelease {
             forget();
             return;
         }
+        // (boarded in the air: whatever deck it flew off, its speed is the vehicle's now)
+        if (player.isPassenger() && releasedFrom != ShipRef.NO_ID) setReleased(ShipRef.NO_ID);
         if (player.isPassenger() || player.isSpectator() || player.getAbilities().flying
                 || PhysicsClaims.handsOff(player, PhysicsAspect.MOTION)
                 || !cap.getFrame().isDefault() || Gravity.isAnchored(player) || Gravity.ridesShipField(player)) {
@@ -272,6 +275,7 @@ public final class ClientShipRelease {
     /** Sets {@link #releasedFrom}, telling the server when it changes (its deck's jolts don't throw a player in the air). */
     private static void setReleased(long shipId) {
         releasedFrom = shipId;
+        if (shipId != ShipRef.NO_ID) PlayerLandingBounce.letGo(shipId);
         tellServer();
     }
 

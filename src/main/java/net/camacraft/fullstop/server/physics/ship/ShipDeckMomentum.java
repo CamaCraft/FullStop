@@ -470,7 +470,9 @@ public final class ShipDeckMomentum {
      */
     private static boolean anchored(ServerLevel level, ShipRef ship, Entity entity) {
         if (SERVER.enableGravityUnboundCompat.get() && Gravity.isAnchored(entity)) return true;
-        return entity.onGround() && onStickyBlock(level, ship, entity);
+        // the server's own copy of a player on a moving ship is "in the air" until its client's next packet: whether a
+        // player stands there is told by the block under its feet alone (a jump is past the probes after one tick)
+        return (entity.onGround() || entity instanceof Player) && onStickyBlock(level, ship, entity);
     }
 
     /**
@@ -482,7 +484,8 @@ public final class ShipDeckMomentum {
         GravityFrame frame = FullStopCapability.currentFrame(entity);
         Vec3 down = frame.up().scale(-1.0);
         AABB box = entity.getBoundingBox();
-        Vec3 feet = entity.position();
+        // a player's world position is a few ticks old on a fast ship: its place on the deck is not
+        Vec3 feet = entity.position().add(placedOnShip(ship, entity));
         // the footprint: the box's extent across the rider's up, around its feet
         double halfWidth = Math.max(0.0, Math.min(box.getXsize(), box.getZsize()) * 0.5 - FOOTING_INSET);
         Vec3 side = Math.abs(down.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
@@ -493,7 +496,9 @@ public final class ShipDeckMomentum {
             for (double depth : FOOTING_DEPTHS) {
                 Vec3 local = ship.toShip(feet.add(offset).add(down.scale(depth)));
                 if (local == null) return false;
-                if (level.getBlockState(BlockPos.containing(local)).is(FullStopTags.STICKY)) return true;
+                // (loaded chunks only: a player's place on the deck is its client's word)
+                BlockState state = ShipTerrainImpacts.loadedState(level, BlockPos.containing(local));
+                if (state != null && state.is(FullStopTags.STICKY)) return true;
             }
         }
         return false;

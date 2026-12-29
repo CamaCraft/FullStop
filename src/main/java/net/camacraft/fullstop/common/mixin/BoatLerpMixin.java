@@ -14,10 +14,10 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  * entities makes the rendered boat track its true position closely enough for
  * bounces to look like contact.
  */
-@Mixin(Boat.class)
+@Mixin(value = Boat.class, priority = 900)
 public abstract class BoatLerpMixin {
 
-    @ModifyConstant(method = "lerpTo", constant = @Constant(intValue = 10))
+    @ModifyConstant(method = "lerpTo", constant = @Constant(intValue = 10), require = 0)
     private int fullstop$fasterBoatLerp(int lerpSteps) {
         return 3;
     }

@@ -92,7 +92,7 @@ public final class GearPushables {
     private static final Map<Entity, Seen> VEHICLES = new MapMaker().weakKeys().makeMap();
     private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<Seen>> SHIPS = new HashMap<>();
 
-    /** Counters for the game tests and the harness (server; a driven vehicle's pushes are its client's). */
+    /** Counters for tests (server; a driven vehicle's pushes are its client's). */
     private static long vehiclePushes, vehicleFlings, vehicleJams, shipPushes, shipFlings, shipJams;
     private static double lastShipFlingMps;
 

@@ -30,10 +30,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The shock cone of anything faster than sound, drawn (the owner, 2026-10-10: "if an object sustains its high speed it
- * would make the cone of the sonic boom ... similar to what's seen when a jet flies by faster than the speed of sound.
- * The cone would scale in size depending on the entity or vs ship size. It would be a transparent cone that sorta has a
- * foggy texture").
+ * The shock cone of anything faster than sound, drawn: a transparent, foggy cone like a supersonic jet's, scaled to the
+ * size of the entity or VS ship.
  *
  * <p>The server says which sources are in a supersonic stretch and how fast they go ({@link MachConePacket}, every half
  * second while it lasts, to players within 320 blocks); this draws, every frame and where the source is drawn, a faint
@@ -42,11 +40,11 @@ import java.util.Map;
  * body, as long as twelve times its half-size; for a rotor or a Create contraption it trails each supersonic tip (where
  * the server found them, in the body's own frame, placed where the body is drawn now), as long as a few blocks. Its
  * texture is soft noise drawn sliding back along the cone, brightest near the nose and fading out behind. It is lit as
- * the world is where it is (the owner, 2026-10-12: at midnight "the sonic cone was still visible as if it was light
- * out"): the lightmap's own colour for the block and sky light of its cell, so night, dusk, rain, gamma, night vision
- * and True Darkness all show on it, with Colorful Lighting's colour for the block light when there is one; and it fades
- * into the fog as everything else does. It fades in and out over a fifth of a second, and belongs to the level it was
- * started in (a cone was still drawn after its ship had been taken to VS Genesis's space).</p>
+ * the world is where it is, so that it doesn't glow at night: the lightmap's own colour for the block and sky light of
+ * its cell, so night, dusk, rain, gamma, night vision and True Darkness all show on it, with Colorful Lighting's colour
+ * for the block light when there is one; and it fades into the fog as everything else does. It fades in and out over a
+ * fifth of a second, and belongs to the level it was started in (so it isn't drawn after its ship has been taken to
+ * another dimension).</p>
  *
  * <p>Cheap: a few hundred translucent quads per cone and nothing at all with none in flight. {@code machCones} (client)
  * turns it off, {@code machConeOpacity} sets how visible it is.</p>
@@ -89,9 +87,9 @@ public final class MachCones {
     private static long lastFrameMillis = -1L;
     private static int drawnLastFrame;
     private static int drawnTotal;
-    /** The last cone drawn: nose, direction, slant length, Mach number, opacity (for the harness). */
+    /** The last cone drawn: nose, direction, slant length, Mach number, opacity (for tests). */
     private static String lastDrawn = "";
-    /** The light the last cone was drawn in: block and sky light, and the colour (for the harness). */
+    /** The light the last cone was drawn in: block and sky light, and the colour (for tests). */
     private static String lastLight = "";
     /** This frame's fog (blocks from the camera), read once before the cones are drawn. */
     private static float fogStart = Float.MAX_VALUE, fogEnd = Float.MAX_VALUE;
@@ -117,7 +115,7 @@ public final class MachCones {
         cone.lastPacket = mc.level.getGameTime();
     }
 
-    /** Cones drawn in the last frame, and in all frames so far (for the harness). */
+    /** Cones drawn in the last frame, and in all frames so far (for tests). */
     public static int drawnLastFrame() {
         return drawnLastFrame;
     }
@@ -134,7 +132,7 @@ public final class MachCones {
         return lastLight;
     }
 
-    /** How many sources have a cone (drawn or fading), for the harness. */
+    /** How many sources have a cone (drawn or fading), for tests. */
     public static int sources() {
         return CONES.size();
     }

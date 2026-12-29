@@ -19,9 +19,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Hits FullStop's speed bonus leaves alone ({@code velocityBonusExemptions}; the owner, 2026-10-25: "Moving when hitting
- * something with a bullet should not change the damage of the bullet", and the spears' and the mace's damage "should not
- * stack with fullstop's added damage from velocity"):
+ * Hits FullStop's speed bonus leaves alone ({@code velocityBonusExemptions}), so a bullet's damage doesn't change with
+ * the shooter's movement and a spear's or mace's speed damage doesn't stack with FullStop's:
  * <ul>
  *   <li>a weapon that prices its own speed in, held or being used ({@code #fullstop:own_velocity_damage}: the backported
  *   spears, whose charge goes by speed, and the mace, whose smash goes by the fall);</li>

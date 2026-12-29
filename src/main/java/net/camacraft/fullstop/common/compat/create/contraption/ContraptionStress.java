@@ -57,9 +57,8 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * stressometer, and a load past the network's capacity overstresses it, which stops everything on it exactly as
  * Create stops any overstressed network (and shows it so in the goggles). A hit that got through (it broke or knocked
  * something off) never overstresses the network by itself ({@code contraptionHitsOverstress} off, the default): its load
- * is held to what the network can still carry, so the stressometer peaks and the machine runs on; before, a hit on a
- * network near its capacity stopped everything on it until the load faded (the owner's "the entire contraption would
- * visually freeze its motion for a second after the block on the contraption is broken").
+ * is held to what the network can still carry, so the stressometer peaks and the machine runs on. Otherwise a hit on a
+ * network near its capacity would stop everything on it until the load faded.
  *
  * <p>A <b>jam</b> - a hit nothing gave way to: bedrock, a block too tough to break this hit (it may crack), a ship far
  * heavier than the contraption - <b>stalls</b> it where it met the obstacle, held: the contraption is set back (or on)
@@ -93,7 +92,7 @@ public final class ContraptionStress {
 
     /** The impact load on each driving block entity (server thread only). */
     private static final Map<KineticBlockEntity, Load> LOADS = new WeakHashMap<>();
-    /** The last few hits' stress, for the game tests and the harness. */
+    /** The last few hits' stress, for tests. */
     private static final Map<KineticBlockEntity, Double> PEAK = new WeakHashMap<>();
 
     /** A load held on a block while something refreshes it every tick: a body wedged in its gears (SU per RPM). */
@@ -576,7 +575,7 @@ public final class ContraptionStress {
         load.su = 0.0;
     }
 
-    /** Why each drive's last held jam let go (for the game tests and the harness). */
+    /** Why each drive's last held jam let go (for tests). */
     private static final Map<KineticBlockEntity, String> LAST_RELEASE = new WeakHashMap<>();
 
     /** Why {@code be}'s last held jam let go, or null if it hasn't been held or still is. */

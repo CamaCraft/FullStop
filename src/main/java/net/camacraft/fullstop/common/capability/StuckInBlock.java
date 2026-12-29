@@ -6,7 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * Duck interface added to {@link net.minecraft.world.entity.Entity} by EntityStuckInBlockMixin: when a block last held the
  * entity through vanilla's {@code Entity.makeStuckInBlock} (powder snow, cobwebs, sweet berry bushes, and any mod's block
  * that calls it), by the entity's own tick count, and which block it was. Read by
- * {@link net.camacraft.fullstop.common.physics.rules.StuckBlocks}: the hold is a cushion, not an impact (2026-10-31).
+ * {@link net.camacraft.fullstop.common.physics.rules.StuckBlocks}: the hold is a cushion, not an impact.
  */
 public interface StuckInBlock {
 

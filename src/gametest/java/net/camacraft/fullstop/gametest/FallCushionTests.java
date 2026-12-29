@@ -30,7 +30,7 @@ import java.util.function.DoubleConsumer;
  * switch off (hurt again, so the rule is what spares it); and 100 blocks with -500 set at the start (unhurt, however long
  * the fall) and with -50 (used up halfway: hurt), and a cushioned pig dropped again without one two seconds after its
  * landing (hurt: the cushion ends with its landing). DimDoors' Limbo rule (a player's landing there) needs DimDoors
- * and a player: pack harness {@code fs_limbo}. Opt-in with the rest of FullStop's game tests:
+ * and a player and is not covered here. Opt-in with the rest of FullStop's game tests:
  * {@code gradlew runGameTestServer -PshipTests}.
  */
 @GameTestHolder(FullStop.MODID)

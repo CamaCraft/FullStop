@@ -30,16 +30,16 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * contraption carving a hillside breaks up to {@code sweepMaxBlocksPerTick} plus {@code terrainMaxBlocksPerTick} blocks
  * a tick (88 by default), and vanilla's {@code Level.destroyBlock} sends every one its break effect (level event 2001:
  * the block's break sound and 30 to 64 dust particles on every client in range). Twenty plants a tick is 400 break
- * sounds and 20,000 particles a second. The particles cost frames; the sounds froze the game: every sound start waits
+ * sounds and 20,000 particles a second. The particles cost frames; the sounds freeze the game: every sound start waits
  * on the sound thread ({@code SoundEngine.play} joins it), and with a sound mod tracing rays for each one the render
- * thread sat there for half a second to a second at a time while a netherite arm carved stone (pack harness
- * {@code perf_crush}: 919 ms frames). Now per level and tick the first {@code breakSoundsPerTick} breaks at least
- * {@link #SPREAD} blocks apart play the vanilla effect, the next {@code breakDustPerTick} throw a lighter puff of the
- * block's dust without a sound, and the rest break quietly ({@code LevelDestroyBlockEffectMixin}).</p>
+ * thread stalls for up to a second at a time while a contraption carves stone. So per level and tick the first
+ * {@code breakSoundsPerTick} breaks at least {@link #SPREAD} blocks apart play the vanilla effect, the next
+ * {@code breakDustPerTick} throw a lighter puff of the block's dust without a sound, and the rest break quietly
+ * ({@code LevelDestroyBlockEffectMixin}).</p>
  *
  * <p><b>Drops ({@code mergeBreakDrops}).</b> Every plant a ship mows drops its own item a block from the next, too far
- * apart for vanilla to merge them, so a meadow left thousands of item entities, each ticking for five minutes (the
- * harness: about 900 after a 15-block-wide ship crossed 5,000 plants; items were a third of the server thread after).
+ * apart for vanilla to merge them, so a meadow leaves thousands of item entities, each ticking for five minutes and
+ * loading the server thread.
  * Mass breaks' drops are gathered over the tick and land merged: one stack per kind of item per {@link #DROP_CELL}-block
  * cell, topped up into the stack an earlier tick's breaks left in that cell while it still lies there. The same items,
  * in far fewer entities.</p>

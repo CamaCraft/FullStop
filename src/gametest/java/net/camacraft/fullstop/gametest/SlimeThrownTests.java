@@ -22,11 +22,11 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.Locale;
 
 /**
- * Thrown snowballs, eggs, potions and ender pearls, fire charges, arrows and firework rockets on slime. The owner,
- * 2026-10-13: only pointy things (arrows, tridents) need a shallow angle, "Ender pearls, eggs, etc should bounce at any
- * angle", fire charges bounce too, and a rocket held by a glider must not bounce itself. Thrown along a slime floor each
- * bounces off it and is still flying the tick after (a bounce is no hit: nothing breaks, splashes, hatches, teleports or
- * burns there), at 12 degrees and at 60 and 80; an arrow skips at 12 and sticks at 60. Runs with the ship tests
+ * Thrown snowballs, eggs, potions and ender pearls, fire charges, arrows and firework rockets on slime. Only pointy
+ * things (arrows, tridents) need a shallow angle to bounce; everything else bounces at any angle, fire charges too, and
+ * a rocket held by a glider must not bounce itself. Thrown along a slime floor each bounces off it and is still flying
+ * the tick after (a bounce is no hit: nothing breaks, splashes, hatches, teleports or burns there), at 12 degrees and
+ * at 60 and 80; an arrow skips at 12 and sticks at 60. Runs with the ship tests
  * ({@code gradlew runGameTestServer -PshipTests -PtestOnly=SlimeThrownTests}); no ship needed.
  */
 @GameTestHolder(FullStop.MODID)
@@ -160,8 +160,8 @@ public final class SlimeThrownTests {
     }
 
     /**
-     * A firework rocket held by a body falling onto slime (as by a glider flying into it) never bounces or sounds itself:
-     * the owner heard two bounces flying into slime on a rocket. A loose rocket fired at the same floor does bounce.
+     * A firework rocket held by a body falling onto slime (as by a glider flying into it) never bounces or sounds itself,
+     * which would be heard as two bounces. A loose rocket fired at the same floor does bounce.
      */
     @GameTest(template = FLAT, batch = BATCH, timeoutTicks = 80)
     public static void aRocketHeldByAFallingBodyNeverBouncesItself(GameTestHelper helper) {

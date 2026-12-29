@@ -35,9 +35,8 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.Rig;
 import static net.camacraft.fullstop.gametest.ShipCollisionTests.fillSet;
 
 /**
- * Pointed blocks from data ({@code PointedBlocks}, {@code data/fullstop/fullstop/pointed_blocks}): the owner's
- * "Moving faster into the spikes should deal more damage, same as a ship with spikes moving faster when hitting an
- * entity" (2026-10-24).
+ * Pointed blocks from data ({@code PointedBlocks}, {@code data/fullstop/fullstop/pointed_blocks}): moving faster into
+ * spikes deals more damage, and so does a ship with spikes moving faster into an entity.
  *
  * <ul>
  *   <li>The rules load: pointed dripstone is pointed (its {@code vertical_direction}), and the rule for Supplementaries'
@@ -49,11 +48,11 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.fillSet;
  *   at 12.</li>
  * </ul>
  * <ul>
- *   <li>2.0.13, landings on a tip and its sides: pigs dropped onto a single upward tip from 0.6 blocks above its top (a
+ *   <li>Landings on a tip and its sides: pigs dropped onto a single upward tip from 0.6 blocks above its top (a
  *   hop onto it from the floor beside it) and 1.25 (a jump on it) are hurt, by the stalagmite; 4 blocks onto the tip's
  *   edge, clear of every collision ray, hurt more than 4 onto stone; 1.25 onto the floor beside a tip, its side touching
  *   the pig, and a pig driven at 6 m/s into a tip's side, and a 1.25 drop onto stone, cost nothing.</li>
- *   <li>2.0.13, a landing on a ship's tip: a pig dropped 1.25 blocks onto an upward tip on a static ship is hurt, by the
+ *   <li>A landing on a ship's tip: a pig dropped 1.25 blocks onto an upward tip on a static ship is hurt, by the
  *   stalagmite; onto the same ship's stone, nothing.</li>
  * </ul>
  * Opt-in with the rest of Full Stop's game tests: {@code gradlew runGameTestServer -PshipTests}.

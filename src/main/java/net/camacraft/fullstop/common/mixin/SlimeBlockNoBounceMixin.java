@@ -29,8 +29,7 @@ public abstract class SlimeBlockNoBounceMixin {
         if (PhysicsClaims.cachedClaimed(entity, PhysicsAspect.BOUNCE)) return;
         // A body moving away from the slime keeps its motion, as vanilla's bounce leaves it (it only acts on a fall):
         // a Valkyrien Skies deck adjusts the movement of a body leaving it, which reads as one more vertical collision,
-        // and stopping it here took the upward motion of a bounce that had just started (the owner: on a ship a landing
-        // on slime "sometimes just breaks my fall").
+        // and stopping it here would take the upward motion of a bounce that had just started.
         if (entity.getDeltaMovement().y >= 0.0D) {
             ci.cancel();
             return;

@@ -40,8 +40,8 @@ public abstract class PhaseableBlockMixin {
 
     /**
      * Whether this state is in {@code fullstop:phaseable}, as ((tag epoch + 1) << 1) | answer; 0 before it was first
-     * read. One int, so a reader on another thread sees a whole answer or none (2026-10-23: the tag test itself was
-     * the cost of this hook, 250 ms of every 30 s with 400 mobs walking about).
+     * read. One int, so a reader on another thread sees a whole answer or none. Cached because the tag test itself is
+     * costly with many bodies moving.
      */
     @org.spongepowered.asm.mixin.Unique
     private int fullstop$phaseable;

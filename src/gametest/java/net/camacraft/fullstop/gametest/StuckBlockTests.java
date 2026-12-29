@@ -23,14 +23,13 @@ import java.util.Locale;
 import java.util.function.DoubleConsumer;
 
 /**
- * Blocks that hold a body cushion its fall, as in vanilla (the owner, 2026-10-31: "Falling onto powdered snow gives fall
- * damage, when it should actually dampen fall damage"; {@code common.physics.rules.StuckBlocks}). Pigs with 1000 health
- * are dropped 30 and 10 blocks into a 5x5 well of powder snow two deep over stone, 30 blocks into a well of cobwebs, 30
- * blocks onto a sweet berry bush on dirt, and, for comparison, onto bare stone (which must still hurt) and into powder
- * snow with the rule switched off (which then hurts again, so the rule is what spares them). Vanilla's powder snow lands a
- * fast fall on a 0.9-high shape whose {@code fallOn} only makes a sound and then lets the body sink; a web or a bush is
- * entered and takes the body's velocity. Full Stop measured each of those as a hard stop and billed it. Opt-in with the
- * rest of FullStop's game tests: {@code gradlew runGameTestServer -PshipTests}.
+ * Blocks that hold a body cushion its fall, as in vanilla ({@code common.physics.rules.StuckBlocks}). Pigs with 1000
+ * health are dropped 30 and 10 blocks into a 5x5 well of powder snow two deep over stone, 30 blocks into a well of
+ * cobwebs, 30 blocks onto a sweet berry bush on dirt, and, for comparison, onto bare stone (which must still hurt) and
+ * into powder snow with the rule switched off (which then hurts again, so the rule is what spares them). Vanilla's
+ * powder snow lands a fast fall on a 0.9-high shape whose {@code fallOn} only makes a sound and then lets the body
+ * sink; a web or a bush is entered and takes the body's velocity. Without the rule each of those is measured as a hard
+ * stop and billed. Opt-in with the rest of FullStop's game tests: {@code gradlew runGameTestServer -PshipTests}.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)

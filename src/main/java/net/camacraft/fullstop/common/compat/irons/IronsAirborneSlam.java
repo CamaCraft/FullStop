@@ -16,13 +16,12 @@ import javax.annotation.Nullable;
 import static net.camacraft.fullstop.FullStopConfig.SERVER;
 
 /**
- * Iron's Spells 'n Spellbooks' slam damage stands down for Full Stop's (the owner, 2026-10-26: Telekinesis "allows you
- * to pick up entities and smack them around which can cause kinetic damage, but it stacks with fullstop. I think fullstop
- * should take over"). Telekinesis and Gust give their target the mod's {@code irons_spellbooks:airborne} effect, whose
- * tick hurts an airborne entity that hits something with vanilla's {@code fly_into_wall} damage (4 plus half a point a
- * level, in 3.16.3) and takes the effect off. Full Stop already charges that body for the speed it loses at the wall,
- * so while {@code ironsSpellbooksSlamDamage} is off that one hit is turned away: a {@code fly_into_wall} hurt on an
- * entity carrying the effect. The effect still goes, its sound still plays, and vanilla's own elytra crash (never on an
+ * Iron's Spells 'n Spellbooks' slam damage stands down for Full Stop's, so the two don't stack. Telekinesis and Gust give
+ * their target the mod's {@code irons_spellbooks:airborne} effect, whose tick hurts an airborne entity that hits
+ * something with vanilla's {@code fly_into_wall} damage (4 plus half a point a level, in 3.16.3) and takes the effect
+ * off. Full Stop already charges that body for the speed it loses at the wall, so while
+ * {@code ironsSpellbooksSlamDamage} is off that one hit is turned away: a {@code fly_into_wall} hurt on an entity
+ * carrying the effect. The effect still goes, its sound still plays, and vanilla's own elytra crash (never on an
  * airborne body) is untouched. Found by registry name: nothing of Iron's is a build dependency.
  */
 @Mod.EventBusSubscriber

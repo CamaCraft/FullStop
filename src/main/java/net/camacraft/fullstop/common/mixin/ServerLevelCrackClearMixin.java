@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * A block that changes takes FullStop's cracks with it: the server level hears every block change here (a player's
  * break, an explosion, a piston, a command, another mod's {@code setBlock}; ship blocks live in the same level), and a
- * position with a crack record or overlay is cleared ({@link KineticBlockInteractions#onBlockChanged}). The owner: "the
- * lingering block cracks ... sometimes remain on the block even after it's broken and then placed back down".
+ * position with a crack record or overlay is cleared ({@link KineticBlockInteractions#onBlockChanged}), so cracks don't
+ * linger on a block broken and placed again.
  */
 @Mixin(ServerLevel.class)
 public abstract class ServerLevelCrackClearMixin {

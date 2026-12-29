@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Foliage: plants and leaves of any mod, which never hurt to run into (the owner, 2026-10-10: "mods that add foliage
- * shouldn't damage me when running into them, like the Huge Clover Petal from Biomes o' Plenty"; that petal is a
- * two-pixel plate at the top of its block that a runner meets edge-on, and Full Stop billed the stop like a wall's).
+ * Foliage: plants and leaves of any mod, which never hurt to run into. Some are thin plates a runner meets edge-on
+ * (Biomes o' Plenty's Huge Clover Petal is a two-pixel plate at the top of its block), which would otherwise be billed
+ * like a wall.
  *
  * <p>Told by what a block is, not by a list of mods: a block that breaks at once or nearly (hardness up to
  * {@link #MAX_HARDNESS}, leaves' 0.2) and is a plant by vanilla's own tags (leaves, flowers, saplings, crops, what a sword

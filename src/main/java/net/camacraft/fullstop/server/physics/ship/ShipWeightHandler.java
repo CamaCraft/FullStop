@@ -37,7 +37,7 @@ import java.util.WeakHashMap;
 import static net.camacraft.fullstop.FullStopConfig.SERVER;
 
 /**
- * Ship weight, ported from the retired WeightRS mod: entities standing on a Valkyrien Skies ship
+ * Ship weight: entities standing on a Valkyrien Skies ship
  * push it down with {@code m * g}, jumping off kicks it the other way, and landing on it slams
  * it. How heavy things are is Camafy's weight model ({@link Weights}); the forces reach the ship
  * through Camafy's one shared physics hook ({@link ShipForces}).
@@ -63,7 +63,7 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * <p>In VS Genesis' space there is no standing or seated weight ({@code crewWeightlessInSpace}): the bodies there pull a
  * ship and its crew alike (Gravity Unbound's celestial gravity), so they fall together and the crew press on nothing.
  * Counted, a seated or standing rider's weight was an extra force on the ship at the rider, off its centre and turned
- * as the pull turned, and a ship flown between several moons wobbled and spun up without end (the owner, 2026-10-24).
+ * as the pull turned, and a ship flown between several moons would wobble and spin up without end.
  */
 public final class ShipWeightHandler {
 
@@ -87,7 +87,7 @@ public final class ShipWeightHandler {
 
     /**
      * Each ship's standing and seated weight as last set: {total newtons, torque about the ship's centre (N m), game
-     * tick}. For the tests and the pack harness; a few dozen entries at most, dropped with the ship's forces.
+     * tick}. For tests; a few dozen entries at most, dropped with the ship's forces.
      */
     private static final Map<Long, double[]> LAST = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -282,16 +282,16 @@ public final class ShipWeightHandler {
     }
 
     /**
-     * For the tests and the pack harness: of the riders that passed the standing tests on a ship within {@link #HOLD_TICKS}
-     * ticks and failed them on a later tick, how many times {the ground flag was off, no block of the ship was under the
-     * feet, VS's record of the stand had lapsed, the rider was held, the rider was let go}. Counted since the server
-     * started; the first three overlap.
+     * For tests: of the riders that passed the standing tests on a ship within {@link #HOLD_TICKS} ticks and failed them
+     * on a later tick, how many times {the ground flag was off, no block of the ship was under the feet, VS's record of
+     * the stand had lapsed, the rider was held, the rider was let go}. Counted since the server started; the first three
+     * overlap.
      */
     public static long[] riderDrops() {
         return RIDER_DROPS.clone();
     }
 
-    /** Turns the hold off (true) or back on, for a run (the harness's A/B; {@code -Dfullstop.shipWeightHold=false} at start). */
+    /** Turns the hold off (true) or back on, to compare in tests ({@code -Dfullstop.shipWeightHold=false} at start). */
     public static void forceHoldOff(boolean off) {
         holdOff = off;
     }

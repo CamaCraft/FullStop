@@ -18,13 +18,13 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * A sonic boom on this client (the owner, 2026-10-10: "the sound should be heard from even further away but low passed
- * the further away it is. It should still be loud from further away though"). The server says where the shock wave came
- * from and how far it travelled ({@link SonicBoomPacket}); the boom is played from there with no distance falloff of the
- * sound engine's own (vanilla's linear falloff made a boom 300 blocks off a whisper, and nothing past 384 blocks), at
- * the loudness of {@link #gain} - full to 48 blocks, still 45% at the edge of the hearing range - and low-passed by
- * {@link #gainHf} through Camafy's {@code AudioEffects} (the one place every mod's muffling goes through): a crack close
- * by, a deep thump from far off. Without EFX (Camafy logs it once) it is only quieter and deeper with distance.
+ * A sonic boom on this client, heard from far away, still loud, and low-passed more the further away it is. The server
+ * says where the shock wave came from and how far it travelled ({@link SonicBoomPacket}); the boom is played from there
+ * with no distance falloff of the sound engine's own (vanilla's linear falloff makes a boom 300 blocks off a whisper,
+ * and nothing past 384 blocks), at the loudness of {@link #gain} (full to 48 blocks, still 45% at the edge of the
+ * hearing range) and low-passed by {@link #gainHf} through Camafy's {@code AudioEffects} (the one place every mod's
+ * muffling goes through): a crack close by, a deep thump from far off. Without EFX (Camafy logs it once) it is only
+ * quieter and deeper with distance.
  */
 @Mod.EventBusSubscriber(modid = FullStop.MODID, value = Dist.CLIENT)
 public final class SonicBoomSounds {
@@ -68,7 +68,7 @@ public final class SonicBoomSounds {
         lastGainHf = gainHf;
     }
 
-    /** Booms played since the client started, and the latest one's gain and high-frequency gain (for the harness). */
+    /** Booms played since the client started, and the latest one's gain and high-frequency gain (for tests). */
     public static int played() {
         return played;
     }

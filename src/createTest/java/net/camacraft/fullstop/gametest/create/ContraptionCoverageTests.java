@@ -229,9 +229,9 @@ public final class ContraptionCoverageTests {
      * (8 m/s) runs into a husk standing on the track (a husk: tall enough to meet the planks above the cart); a pig
      * standing on top of the planks rides along, never struck.
      *
-     * <p>Not required yet: in this rig the contraption comes off the plain minecart on the way (unexplained, 2026-10-02;
-     * the furnace cart keeps its own) and the bare cart then picks the husk up as a passenger, so the strike is never
-     * reached. It still runs and logs what the cart carries.
+     * <p>Not required yet: in this rig the contraption comes off the plain minecart on the way (unexplained; the furnace
+     * cart keeps its own) and the bare cart then picks the husk up as a passenger, so the strike is never reached. It
+     * still runs and logs what the cart carries.
      */
     @GameTest(template = FLAT, batch = BATCH, timeoutTicks = TIMEOUT, required = false)
     public static void aMinecartContraptionStrikesAHuskOnTheTrack(GameTestHelper helper) {

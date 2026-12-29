@@ -200,8 +200,12 @@ public class PhysicsDispatchServer {
             // Dismounting — including being thrown off a destroyed vehicle
             // (ejecting passengers fires this event too): the passenger keeps
             // the vehicle's momentum instead of freezing in place.
+            Entity rider = event.getEntityMounting();
+            // Out of a vehicle that stands on a ship, the rider goes on with the same deck from this tick on. A player's
+            // place is settled later in the tick (a pearl it threw may take it elsewhere): Camafy's vs_getting_out does it.
+            ShipRef deck = rider instanceof Player ? null : ShipCompat.carryingShip(vehicle);
+            if (deck != null) ShipEntities.stepOff(rider, deck);
             if (vehicleMotion.lengthSqr() > 1.0e-4) {
-                Entity rider = event.getEntityMounting();
                 if (!PhysicsClaims.handsOff(rider, PhysicsAspect.MOTION)) {
                     // observed motion is world-space; deltaMovement may be frame-local
                     Gravity.setWorldVelocity(rider, vehicleMotion, FullStopCapability.currentFrame(rider));
@@ -237,19 +241,20 @@ public class PhysicsDispatchServer {
      * next tick (which copies pos into xOld) — a shift-dismount is processed in
      * the connection tick, AFTER the ridden boat's level tick, where that
      * difference reads exactly zero and the momentum seed silently failed its
-     * threshold ("the boat just stops anyway"). The capability's measured
+     * threshold, and the boat simply stopped. The capability's measured
      * velocity (one full completed tick, valid at any phase) fills that hole;
      * the larger of the two wins so whichever source is live this phase is used.
      */
     public static Vec3 observedVehicleMotion(Entity vehicle) {
         // A vehicle that has never ticked has no old position yet (0, 0, 0): pos - xOld is then its position, not its
-        // motion. 2026-10-30, the owner's save: a Create seat in a ship's shipyard (-28,665,854 129 12,290,046), never
-        // ticked on the client, handed its rider that "motion" on the dismount at the join, and the rider's client froze
-        // colliding a 31-million-block move. Anything no body can move in a tick counts as no motion too.
+        // motion. A Create seat in a ship's shipyard, never ticked on the client, would hand its rider that "motion"
+        // on a dismount at join, and the client would freeze colliding a move of millions of blocks. Anything no body
+        // can move in a tick counts as no motion too.
         Vec3 motion = vehicle.tickCount <= 0 ? Vec3.ZERO : new Vec3(vehicle.getX() - vehicle.xOld,
                 vehicle.getY() - vehicle.yOld,
                 vehicle.getZ() - vehicle.zOld);
         if (net.camacraft.fullstop.common.physics.ShipHullSweep.implausible(motion)) motion = Vec3.ZERO;
+        motion = overItsDeck(vehicle, motion);
         FullStopCapability cap = grabCapability(vehicle);
         // FRESH measurements only. A boat's client-side capability is ticked
         // only while the local player drives it; after a dismount it freezes at
@@ -263,6 +268,20 @@ public class PhysicsDispatchServer {
             }
         }
         return motion;
+    }
+
+    /**
+     * A vehicle's step without what the ship it stands on carried it by. That ship carries whoever gets out too: with the
+     * deck's speed as momentum on top, a driver getting out at 30 m/s slid 8 blocks forward. Read before the ship has
+     * carried the vehicle on (the server's own tick), the step has nothing of it in it yet: the shorter of the two is the
+     * vehicle's own.
+     */
+    private static Vec3 overItsDeck(Entity vehicle, Vec3 step) {
+        if (!ShipCompat.active() || !ShipEntities.isCarried(vehicle)) return step;
+        Vec3 carry = ShipEntities.carryPerTick(vehicle);
+        if (carry == null) return step;
+        Vec3 own = step.subtract(carry);
+        return own.lengthSqr() < step.lengthSqr() ? own : step;
     }
 
     private static void markTeleported(Entity entity) {
@@ -296,14 +315,15 @@ public class PhysicsDispatchServer {
             return;
         }
 
-        if (entity.tickCount != fullstop.getLastTick()) {
-            // Seated on a Valkyrien Skies ship: the rider feels its seat's acceleration, worked out
-            // from the ship's physics frames (VS just sets a seated rider's position from the ship
-            // every tick - nothing a g-force can be read from).
-            seatAcceleration(entity, fullstop, claims);
-            fullstop.tick(entity);
-            fullstop.setLastTick(entity.tickCount);
-        }
+        // Not ticked since the last time (its chunk is outside the range in which entities tick, or /tick freeze is on):
+        // nothing new to judge, where the speed it lost in its last tick was judged again every tick.
+        if (entity.tickCount == fullstop.getLastTick()) return;
+        // Seated on a Valkyrien Skies ship: the rider feels its seat's acceleration, worked out
+        // from the ship's physics frames (VS just sets a seated rider's position from the ship
+        // every tick - nothing a g-force can be read from).
+        seatAcceleration(entity, fullstop, claims);
+        fullstop.tick(entity);
+        fullstop.setLastTick(entity.tickCount);
         // a mod's fall cushion (a negative fall distance), read before the landing that resets it
         net.camacraft.fullstop.common.physics.rules.HarmlessFalls.sample(entity);
 

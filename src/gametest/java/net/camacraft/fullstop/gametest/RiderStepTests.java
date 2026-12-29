@@ -30,25 +30,21 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Steps are no g-force (2.0.18). A horse galloping up a staircase of one-block ledges (vanilla lifts it a whole block in
- * one tick, its rider with it), a player whose Step Height attribute was raised to 1.1 walking up the same ledges, and,
+ * Steps are no g-force. A horse galloping up a staircase of one-block ledges (vanilla lifts it a whole block in one
+ * tick, its rider with it), a player whose Step Height attribute was raised to 1.1 walking up the same ledges, and,
  * to show that a real landing is still felt, a horse with its rider dropped 8 blocks onto a floor.
  *
  * <p>The horse is moved as its rider's client moves it (vanilla's fall, {@code move(MoverType.PLAYER, ...)}, then the
  * sample the server's vehicle-move packet records), so its rider replays its steps as on a server; the walker is moved
- * with {@code move(MoverType.SELF, ...)} and its moves recorded as a player's. Both players can be hurt. Each case logs the rider's or walker's highest
- * smoothed g-force ({@code peak}), the vignette threshold (2.5) and the blackout (7.0).</p>
- * <p>Measured (2026-12-13, twice): the gallop peaked at 7.47 with 2.0.17's reading (blinded and nauseous) and 0.00
- * with 2.0.18; the walker at 0.11 under both (a player's own raised step was not felt before either: the case stays as
- * a guard); the landing on horseback at 0.83 and 0.74 with 2.0.18 against 1.09 and 0.95 with the old reading, the
- * horse and its rider hurt the same.</p>
+ * with {@code move(MoverType.SELF, ...)} and its moves recorded as a player's. Both players can be hurt. Each case logs
+ * the rider's or walker's highest smoothed g-force ({@code peak}), the vignette threshold (2.5) and the blackout (7.0).</p>
  * <ul>
  *   <li>{@code stepsAreNoGForce} (batch {@code fullstop_rider_steps}): ten ledges at a gallop of 14 m/s and the same
  *   ten walked at a sprint: the peak stays under the vignette's threshold, no blindness or nausea; the landing is felt
  *   (its peak over 0.3) and the horse is hurt by it.</li>
- *   <li>{@code stepsUnderTheOldRule} (batch {@code fullstop_rider_steps_control}): the same three cases with 2.0.17's
- *   reading put back (system property {@code fullstop.steps.oldRule}), for the record: what the gallop and the walk
- *   read before (the log), the landing as with the new rule.</li>
+ *   <li>{@code stepsUnderTheOldRule} (batch {@code fullstop_rider_steps_control}): the same three cases with the old
+ *   reading put back (system property {@code fullstop.steps.oldRule}), for comparison in the log; the landing reads as
+ *   with the new rule.</li>
  * </ul>
  * {@code gradlew runGameTestServer -PshipTests -PtestOnly=RiderStepTests}.
  */

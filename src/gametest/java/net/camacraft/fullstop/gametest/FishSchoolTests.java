@@ -13,9 +13,8 @@ import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Schooling fish (the owner, 2026-10-13: "FullStop is causing collisions between fish when there is a bunch of them
- * boiding together from Nice Catch"): two fish swimming side by side are never a Full Stop entity collision; fish out of
- * the water, or a fish and a pig, still are. Runs with the ship tests ({@code -PshipTests -PtestOnly=FishSchoolTests}).
+ * Schooling fish (Nice Catch's boids): two fish swimming side by side are never a Full Stop entity collision; fish out
+ * of the water, or a fish and a pig, still are. Runs with the ship tests ({@code -PshipTests -PtestOnly=FishSchoolTests}).
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)

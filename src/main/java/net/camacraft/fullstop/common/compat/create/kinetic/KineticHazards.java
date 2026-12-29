@@ -120,7 +120,7 @@ public final class KineticHazards {
         long flungTick = Long.MIN_VALUE;
     }
 
-    /** The speed (m/s) of each body's last fling by a single gear, for the game tests and the harness. */
+    /** The speed (m/s) of each body's last fling by a single gear, for tests. */
     private static final Map<LivingEntity, Double> LAST_FLING = new MapMaker().weakKeys().makeMap();
 
     /** The speed (m/s, after the launch cap) {@code body} was last flung at by a single gear on this side, 0 if never. */

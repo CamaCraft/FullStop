@@ -60,7 +60,7 @@ public final class WindOnFire {
     private static final Map<Entity, Burning> BODIES = new MapMaker().weakKeys().makeMap();
     private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<Burning>> SHIPS = new HashMap<>();
 
-    /** Fire ticks the wind has taken in all, from bodies and from ships (for the tests and the harness). */
+    /** Fire ticks the wind has taken in all, from bodies and from ships (for tests). */
     private static long takenFromBodies, takenFromShips;
 
     private WindOnFire() {

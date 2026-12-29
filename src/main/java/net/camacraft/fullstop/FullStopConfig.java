@@ -17,8 +17,7 @@ public class FullStopConfig {
     // keeps every unboosted movement safe with margin while Speed V+ runs and
     // any real launch (elytra, slime cannon) hurt. The old 12.77 sat exactly in
     // the sprint-jump band: Speed-boosted GROUND runs stayed under it while the
-    // same run plus a jump crossed it — which read as "wall damage only works
-    // when my feet leave the ground".
+    // same run plus a jump crossed it, so a wall only hurt in mid-air.
     public static final float DEFAULT_VELOCITY_DAMAGE_THRESHOLD_HORIZONTAL = 10.5f;
     // Just above the impact speed of a 3-block fall (12.3 m/s), vanilla's safe-fall limit.
     public static final float DEFAULT_VELOCITY_DAMAGE_THRESHOLD_VERTICAL = 12.77F;
@@ -393,7 +392,7 @@ public class FullStopConfig {
                             "down for every body while no kinetic block in the level is turning; the honey and soul-sand wall drag",
                             "looks for such blocks once per block a body moves through (half a second at most before a block placed",
                             "beside a standing body slows it); and a body's health (the dead check) is read once a second rather",
-                            "than every tick. Measured with 523 mobs in a pen: see the changelog (2026-10-17). Off: everything is",
+                            "than every tick. Off: everything is",
                             "checked every tick for every body, as before.")
                     .translation(key("idleFastPaths"))
                     .comment("Default: true")
@@ -1146,8 +1145,8 @@ public class FullStopConfig {
                     .comment("A rider weighs on its ship by the gravity it feels there, not by the world's: the pull less the ship's own",
                             "acceleration along it (smoothed over a few ticks, held between none and three times the pull). A ship at rest",
                             "or afloat carries its crew's full weight, a ship in free fall carries none (they fall together), and a ship",
-                            "being slowed carries more. Off: the full weight always, as before 2026-10-30, when a falling raft above VS's",
-                            "air tipped 44 degrees in 11.5 s under its seated rider (520 N m).")
+                            "being slowed carries more. Off: the full weight always, which tips a small raft in free fall under its seated",
+                            "rider.")
                     .translation(key("crewWeighByApparentGravity"))
                     .comment("Default: true")
                     .define("crewWeighByApparentGravity", true);

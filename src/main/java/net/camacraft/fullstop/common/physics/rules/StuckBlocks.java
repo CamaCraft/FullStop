@@ -8,18 +8,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import javax.annotation.Nullable;
 
 /**
- * Blocks that hold a body cushion it (the owner, 2026-10-31: "Falling onto powdered snow gives fall damage, when it
- * should actually dampen fall damage").
+ * Blocks that hold a body cushion it, so that falling into powder snow dampens the fall.
  *
  * <p>Vanilla's powder snow, cobwebs and sweet berry bushes (and any mod's block built the same way) call
  * {@code Entity.makeStuckInBlock} from {@code entityInside}: the fall distance is reset, and the next {@code move} scales
  * the motion by the block's multiplier and then sets the velocity to zero. A fast fall into powder snow also lands on the
  * block's falling shape (0.9 high, for a fall of over 2.5 blocks), whose {@code fallOn} only plays a sound. Either way
  * vanilla deals nothing: the block takes the body's speed as a cushion. Full Stop measures the speed a body loses in a
- * tick and bills it like a floor's, so that zeroed velocity read as a hard landing (a 30-block fall into powder snow cost
- * a pig as much as stone; powder snow's hardness is 0.25).</p>
+ * tick and bills it like a floor's, so that zeroed velocity would read as a hard landing.</p>
  *
- * <p>Now a stop in a tick where a block holds the body, or within {@link #WINDOW_TICKS} after it, is the block's: nothing
+ * <p>So a stop in a tick where a block holds the body, or within {@link #WINDOW_TICKS} after it, is the block's: nothing
  * of the speed it took counts as lost or is felt (no impact damage, sound, block damage or g-force from it), and the body
  * is measured afresh from where the block holds it, so what it does afterwards (sinking through the snow onto the stone
  * under it at 2 m/s, dropping out of a web) is billed for that speed alone. The window covers the tick in which the

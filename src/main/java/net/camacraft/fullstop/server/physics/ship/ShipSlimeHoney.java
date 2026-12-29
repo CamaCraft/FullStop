@@ -43,9 +43,8 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * that frame shows the crash (a bounce waits for it, a few ticks at most). A slime bounce reads
  * both at the ship's centre of mass and pushes there: it bounces the ship, it doesn't turn it.
  * Pushed at the patch that met, off the ship's centre, every bounce added spin, and a spinning
- * ship's corner met the ground far faster than the ship itself moved - the spin went into the
- * next bounce, which sent it higher and spinning harder (the owner: slime ships gathered spin
- * and bounced ever higher). VS's own collision still turns a ship landing on an edge. Slime also
+ * ship's corner meets the ground far faster than the ship itself moves - the spin goes into the
+ * next bounce, which sends it higher and spinning harder, without end. VS's own collision still turns a ship landing on an edge. Slime also
  * grips: each bounce takes {@link #SLIME_SPIN_LOSS} of the ship's spin out, as a rubbery surface
  * does. Honey holds at the patch that met. Momentum goes in through
  * {@link ShipImpulses#applyCapped} (so {@code maxForceNewtons} bounds it; a bounce too big for one

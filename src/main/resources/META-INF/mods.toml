@@ -1,13 +1,13 @@
 modLoader="javafml"
 loaderVersion="${loader_version_range}"
 license="${mod_license}"
-issueTrackerURL="https://github.com/Camawama/FullStop/issues"
+issueTrackerURL="https://github.com/CamaCraft/FullStop/issues"
 
 [[mods]]
 modId="fullstop"
 version="${mod_version}"
 displayName="${mod_name}"
-displayURL="https://github.com/Camawama/FullStop"
+displayURL="https://github.com/CamaCraft/FullStop"
 logoFile="fullstop.png"
 credits="Special thanks go to kawaiicakes for creating the original mod, Velocity Based Damage Deluxe, as well as to all the talented artists who contribute."
 authors="${mod_authors}"

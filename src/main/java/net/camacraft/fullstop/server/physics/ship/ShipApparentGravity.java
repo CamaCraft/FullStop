@@ -10,9 +10,8 @@ import org.jetbrains.annotations.Nullable;
  * rider's weight. A ship at rest, afloat or at its terminal speed carries all of it; one in free fall none (ship and crew
  * fall together and the crew press on nothing); one being slowed or pushed up carries more, up to {@link #MAX_SHARE}.
  *
- * <p>2026-10-30 (agent `space`, harness `spacespin_launch`): a 3x3 oak raft with an iron corner and a seated player,
- * falling from VS Genesis' entry at 1,440 blocks above VS's air (no drag there), took its rider's whole weight at the seat,
- * off its centre: 520 N m, 44 degrees of tilt in 11.5 s. With standing weight off 11-15 N m.
+ * <p>Without this, a raft falling where VS has no air drag takes its rider's whole weight at the seat, off its centre,
+ * and tips over.
  */
 final class ShipApparentGravity {
     /** The most of a rider's weight a ship carries while it is being slowed hard (three times its weight). */

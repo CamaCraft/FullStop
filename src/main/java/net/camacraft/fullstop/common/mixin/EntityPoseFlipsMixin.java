@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@code onSyncedDataUpdated} on its side: a set on the server (only when the value changes), the update packet on a
  * client. Getting into a bed, out of one, or being loaded asleep from a save all set the pose, so FullStopCapability's
  * bed check and its pose tracking read the locked pose and sleeping data only on a tick the count moved, instead of for
- * every body every tick (45 + 15 ms of every 30 s with 400 mobs, pack harness perf_pack, 2026-10-23).
+ * every body every tick.
  */
 @Mixin(Entity.class)
 public abstract class EntityPoseFlipsMixin implements PoseFlips {

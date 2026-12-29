@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "mixins.fullstop.refmap.json",
   "mixins": [
-    "GameTestFilterMixin"
+    "GameTestFilterMixin",
+    "GameTestPaceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -116,8 +116,7 @@ final class ShipSonicBooms {
 
     /**
      * {@code debugShipCollisionLog}: the train switching on or off, and, every three seconds while the hull's fastest
-     * point is past 60% of the speed of sound without a train, why there is none (the owner's rotor: "I'm not hearing
-     * it": tips at 214 m/s of 343 make none).
+     * point is past 60% of the speed of sound without a train, why there is none (tips at 214 m/s of 343 make none).
      */
     private static void debug(ServerLevel level, ShipRef ship, SonicBooms.Key key, long now, double speed, double spin, int tips,
                               double rate, boolean followed) {

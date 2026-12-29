@@ -48,8 +48,8 @@ public final class Bosses {
      * Whether what {@code cause} does to blocks is a boss's doing: the boss itself, or what it shot, threw or called up
      * (a projectile, a thrown item or any other body that names its owner the game's way, and a mob owned as a pet is,
      * whose owner is a boss), or a mob that a boss was the last to hurt or that is within {@link #ARENA_REACH} blocks of a
-     * living boss. A boss's fire bolt broke a pane of its own keep's glass while the boss itself broke
-     * nothing (measured in Iron's citadel).
+     * living boss. Otherwise a boss's fire bolt would break its own keep's glass while the boss itself breaks
+     * nothing.
      */
     public static boolean sparesBlocks(@Nullable Entity cause) {
         if (cause == null || !FullStopConfig.SERVER.bossesKeepTheirArenas.get()) return false;

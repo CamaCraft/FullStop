@@ -62,6 +62,8 @@ public final class ClientShipContacts {
 
     /** One reported hit per ship per this many ticks; within it the hull only pushes on (the server's cooldown too). */
     private static final int CONTACT_COOLDOWN_TICKS = 10;
+    /** Ticks after a player was put down on a ship in which no hull strikes them: Valkyrien Skies has their speed right by then. */
+    private static final int JUST_PUT_DOWN = 3;
     /** How far (blocks) around the player a ship's bounds are looked at for a strike this tick. */
     private static final double PREDICT_REACH = 4.0;
     private static final double TICK_SECONDS = 0.05;
@@ -93,8 +95,9 @@ public final class ClientShipContacts {
 
         GravityFrame frame = cap.getFrame();
         AABB after = before.move(result);
-        // What the player was doing before the hull met it (m/s): the move it asked for.
-        Vec3 own = grounded(player, frame, movement.scale(20.0));
+        // What the player was doing before the hull met it (m/s): the move it asked for, and the deck VS carries it with
+        // (a rotor or a door of a cruising ship comes along with that deck).
+        Vec3 own = grounded(player, frame, movement.scale(20.0)).add(ShipCompat.shipDragVelocityMps(player));
         Touch best = touch(player, after, own, carriedBefore);
         if (best == null) {
             if (log) LOGGER.info("[FullStop] client: shoved by {} b/t but no hull of a ship (other than the one carrying you) "
@@ -128,6 +131,10 @@ public final class ClientShipContacts {
         if (player.isSpectator() || player.isPassenger()) return;
         FullStopCapability cap = FullStopCapability.grabCapability(player);
         if (cap == null) return;
+        // Put down on a ship a moment ago, out of a seat above all: its speed isn't known yet, and the seat it got up from, or
+        // the wall of the cockpit round it, would come at it with the ship's whole speed. (Not after every jump of its place:
+        // a strike makes one too, and the hull that struck has to go on pushing.)
+        if (ShipEntities.putDownLately(player, JUST_PUT_DOWN)) return;
         GravityFrame frame = cap.getFrame();
         // Gravity Unbound's capsule collides with ships itself
         if (!frame.isDefault()) return;
@@ -218,11 +225,11 @@ public final class ClientShipContacts {
      * player gets just the speed along the face's normal that has it end the tick against the face - where the face will
      * be then - and no more, and the hull's friction for that share. A push is a contact, not a collision: kicked to the
      * hull's speed only once it had sunk in, a pushed player slid ahead, slowed on the ground (to half its speed a tick),
-     * was caught again two or three ticks later and snapped back out of the hull and kicked again - the owner's stuttery
-     * push. Now it moves with the face, by as much each tick as the face would have pushed it in. The needed speed follows
+     * was caught again two or three ticks later and snapped back out of the hull and kicked again, a stuttery
+     * push. So it moves with the face, by as much each tick as the face would have pushed it in. The needed speed follows
      * the face as this client moves it (from last tick's pose to this one's), for a face that goes on as it came; nothing
      * moves before the face gets there (the needed speed is nil while the face is further off than it comes in a tick),
-     * so it never throws a player early, as the old look-ahead for hits did. A face the player is already sunk into is
+     * so it never throws a player early. A face the player is already sunk into is
      * left over the tick the same way, never by setting the player back out through it (such a jump, against a face
      * that had turned since, left a pushed player stuck in the arm for three ticks). Fast hulls strike: {@link #predict}'s sweep.
      *

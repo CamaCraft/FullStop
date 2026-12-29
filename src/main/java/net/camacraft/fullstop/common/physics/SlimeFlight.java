@@ -1,5 +1,6 @@
 package net.camacraft.fullstop.common.physics;
 
+import com.google.common.collect.MapMaker;
 import net.camacraft.camafy.compat.gravity.Gravity;
 import net.camacraft.camafy.compat.gravity.GravityFrame;
 import net.camacraft.fullstop.FullStopConfig;
@@ -10,19 +11,16 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
- * The flight off a slime bounce keeps its sideways speed (the owner, 2026-10-10: bouncing off a tilted ship's slime
- * "there is far too much horizontal dampening from the bounce (maybe from entity drag?)").
+ * The flight off a slime bounce keeps its sideways speed, which vanilla's drag would take.
  *
- * <p>It is the drag. A living body in the air keeps 0.91 of its sideways motion each tick and 0.98 of its vertical
+ * <p>A living body in the air keeps 0.91 of its sideways motion each tick and 0.98 of its vertical
  * ({@code LivingEntity.travel}): air control for walking, five times the drag on what a bounce throws sideways. Off
  * flat slime a bounce is straight up and loses nothing to it; off a slime face that leans, or a slime wall, the rebound
- * is partly sideways and that part was gone in a few ticks (a third of it in four), so a bounce off a tilted deck went
- * up and dropped back almost where it came from. From the bounce until the body touches anything (the ground, a wall,
+ * is partly sideways and drag takes that part in a few ticks (a third of it in four), so a bounce off a tilted deck
+ * would go up and drop back almost where it came from. From the bounce until the body touches anything (the ground, a wall,
  * water) or flies, the sideways speed the bounce gave it ({@link #start}) is carried on with the vertical drag: each
  * tick after the body's travel it gets back what the walking drag took from that part
  * ({@code slimeBounceKeepsMomentum}). Its own air control is untouched, and so is everything else it does in the air.</p>
@@ -48,7 +46,8 @@ public final class SlimeFlight {
         }
     }
 
-    private static final Map<Entity, Flight> FLIGHTS = Collections.synchronizedMap(new WeakHashMap<>());
+    /** By identity: in singleplayer the client's and the server's copy of a body are equal ones. */
+    private static final Map<Entity, Flight> FLIGHTS = new MapMaker().weakKeys().makeMap();
 
     private SlimeFlight() {
     }
@@ -73,7 +72,7 @@ public final class SlimeFlight {
         FLIGHTS.put(entity, new Flight(sideways));
     }
 
-    /** The sideways velocity a flight still carries (blocks per tick), or null with none; for the harness. */
+    /** The sideways velocity a flight still carries (blocks per tick), or null with none; for tests. */
     @Nullable
     public static Vec3 carried(Entity entity) {
         Flight flight = FLIGHTS.get(entity);

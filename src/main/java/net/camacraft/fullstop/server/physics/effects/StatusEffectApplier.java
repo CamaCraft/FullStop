@@ -17,8 +17,7 @@ public class StatusEffectApplier {
 
     // Blindness is the G-LOC itself: it must outlast the g that caused it.
     private static final int BLACKOUT_BLINDNESS_TICKS = 60;
-    // Nausea after a blackout lingers well past the blindness ("when the
-    // blackout fades, the nausea lasts a bit longer").
+    // Nausea after a blackout lasts a while longer than the blindness.
     private static final int BLACKOUT_NAUSEA_TICKS = 160;
     // Dizziness from sustained g or from spinning: nausea alone.
     private static final int DIZZY_NAUSEA_TICKS = 120;

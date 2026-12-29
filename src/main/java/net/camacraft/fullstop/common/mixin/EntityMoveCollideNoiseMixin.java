@@ -18,8 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
  * the "landed on" hook of the block under the body, which takes its vertical motion ({@code Block.updateEntityAfterFallOn})
  * whichever way it was going. Valkyrien Skies passes every move through its ship collision first, and for a body still
  * touching a hull that answers with the same move a rounding error off: a body bounced off a ship's slime went up for
- * one tick and stopped dead (the owner: "the bounce attempts to bounce me but it stops me the moment it bounces"; in the
- * pack harness 3 falls of 16 on ships, never on world slime). A vertical difference under {@link #NOISE} blocks is taken
+ * one tick and stopped dead. A vertical difference under {@link #NOISE} blocks is taken
  * as none; a real collision is short by whole fractions of a block.
  */
 @Mixin(Entity.class)

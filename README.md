@@ -2,78 +2,97 @@
 [<img alt="Curse Forge" src="https://cf.way2muchnoise.eu/1118198.svg?badge_style=flat"/>](https://www.curseforge.com/minecraft/mc-mods/full-stop)
 [<img alt="Discord" src="https://img.shields.io/discord/824044029502292011?style=for-the-badge&logo=discord"/>](https://discord.gg/c9DshjA8jF)
 
-<img src="https://raw.githubusercontent.com/Camawama/FullStop/main/src/main/resources/fullstop.png" alt="Mod Logo" width="128" height="128">
+<img src="https://raw.githubusercontent.com/CamaCraft/FullStop/main/src/main/resources/fullstop.png" alt="Mod Logo" width="128" height="128">
 
 # Full Stop!
 
-Full Stop! makes velocity dangerous. Every sprint, dive, crash and fall is measured, and the world pushes back: walls hurt at speed, blocks crack and shatter under hard impacts, boats skip across water, sand swallows divers whole, and the sky runs out of air if you climb too high. Vanilla fall damage is replaced entirely. Forge 1.20.1, both sides. Inspired by [Collision Damage](https://www.curseforge.com/minecraft/mc-mods/collision-damage) by fonnymunkey; started as a fork of [Velocity Based Damage Deluxe](https://www.curseforge.com/minecraft/mc-mods/velocity-based-damage-deluxe) by kawaiicakes. [CurseForge](https://www.curseforge.com/minecraft/mc-mods/full-stop) · [Modrinth](https://modrinth.com/mod/full-stop!-). Still in beta: report bugs on the issue tracker.
+Full Stop! makes speed dangerous. Crashes, falls and collisions hurt by how hard you stop, and the world around you cracks, breaks and bounces. It replaces vanilla fall damage.
 
-## Install
-
-The jar into `mods` on the server and every client, with [Camafy](https://github.com/Camawama/Camafy) 0.1.134 or later (below 0.2), mandatory. Optional, used when present: Valkyrien Skies 2.4.11 (ship weight, collisions, riders), Gravity Unbound (gravity frames), Create (contraptions, gears and water wheels), Iron's Spells 'n Spellbooks, Dimensional Doors, Simple Voice Chat (the blackout's muffle on voices), Trials Chambers (its mace beside Kinetic Protection, and a smash that lands spares the smasher's fall as in 1.21); VS Genesis' space and Ad Astra's planets are read through Camafy. Config: `<world>/serverconfig/fullstop-server.toml`, `config/fullstop-client.toml`. Entity weights are Camafy's (`config/camafy-weight.toml`).
+Download it from [CurseForge](https://www.curseforge.com/minecraft/mc-mods/full-stop) or [Modrinth](https://modrinth.com/mod/full-stop!-). The mod is in beta. Please report bugs on the [issue tracker](https://github.com/CamaCraft/FullStop/issues).
 
 ## Features
 
-### Kinetic physics
-- **Kinetic damage** from the measured stopping force: mass, speed, direction, block hardness and armour. A landing costs what vanilla charges for the fall that lands at its speed: nothing up to 3.5 blocks, then a point a block, scaled by what you land on; a body thrown or slammed down is billed for the height its speed needs (`fallCurve` VANILLA or LINEAR, `safeFallDistance`, `minimumFallDamage`; `fallDamageMode` KINETIC or VANILLA_PARITY). Attacks deal more moving toward the target and less retreating.
-- **Kinetic block breaking**: fast, heavy bodies crack and shatter blocks; glass gives way easily, ice cracks in tiers (the cracks persist and save unless `crackHealSeconds`), a wide body leaves a hole its footprint's width and a bowl below (`impactCraters`, `impactCraterMaxRadius`, `impactCraterMaxDepth`). Thrown and dropped items crack and break glass by their weight and speed, and the thrower is who breaks it (`thrownItemsBreakGlass`, `thrownItemGlassBreakJoules`). A block broken by a body drops what mining it bare-handed would (`impactDropsFollowTools`). With Open Parties and Claims, a player's own impacts (their body, what they steer, what they throw) break no block in a claim of theirs or their party's and still hurt them (`ownClaimImpactsSpared`, and the claim owner's player config option `claims.protection.ownImpacts`, on by default; each block judged where it stands, a ship's block where the ship is). Under server lag a body is billed at its real speed (`stretchedTicksFollowed`).
-- **Phasing and engulfment**: at speed you punch through leaves and dive into sand, gravel or snow, which bleed off your speed and bury you (`phaseMinimumSpeed`).
-- **Gravity-affected blocks**: slime and honey fall like sand when unsupported and cling to neighbours on any face (`enableGravityBlocks`); never on a ship or in zero gravity.
-- **Entity collisions** (`Entity Collisions`): bodies meeting faster than 10 m/s trade momentum by mass and each takes the damage of the speed it lost; every projectile meets every other in flight (`Projectile Collisions`); falling blocks collide at their mass. Landing on a mob, boat or minecart at a jump's speed rides it (`Entity Riding`: the mob panics and bolts; crouch to drop on without mounting). Some things are never a mount: the entity type tag `#fullstop:riding_blacklist` (spell effects that are mobs such as Iron's Spells' summoned swords, ghosts, bosses, the warden, parts of segmented mobs, other mods' objects and characters; each entry of another mod optional), the list `entityRidingBlacklist` (ids, `modid:*` wildcards, `#tags`), and general rules, each switched off by name in `entityRidingRulesOff`: `summons` (a class named ...Summon...), `own_pets` (what the rider owns or tamed), `npcs` (Camafy NPCs' characters, combat-log bodies), `traders` (villagers and other mods' merchants), `bosses` (a class named ...Boss..., besides `#forge:bosses` in the tag), `teleporters` (endermen of every mod), `solid` (a shulker), `invisible`, `smaller` (a mount smaller than its rider by hitbox: a dog, a calf) and `no_passengers` (what refuses passengers itself). Horses and other saddled steeds are exempt from `summons`, `own_pets` and `smaller`. `entityRidingAllowed` and the tag `#fullstop:riding_allowed` (the dolphin) let an entity be ridden all the same. A mount takes a landing: the rider itself comes down at `entityRidingMinSpeed` or faster, feet on the upper half of what it lands on. `/fullstop rideable <entities>` says whether a landing would ride an entity and why not.
+- Running, flying or falling into something hurts. The damage depends on your speed, your weight, the block and your armor.
+- A plain fall hurts about as much as in vanilla. Attacks hit harder when you run at your target.
+- Fast and heavy bodies crack and break blocks. Glass shatters, ice cracks hit by hit, and big mobs leave craters.
+- At high speed you fly through leaves and dive into sand, gravel and snow.
+- Slime bounces you off any side. Beds, seats and powder snow soften a landing.
+- A clean dive into water is harmless and a belly flop hurts. At a shallow angle you skip across the surface.
+- Bodies and projectiles collide in mid-air. Land gently on a mob, boat or minecart to ride it.
+- Crash into doors, gates, buttons, bells and note blocks to use them.
+- Hard turns and stops cause tunnel vision and blackouts. Spinning makes you dizzy.
+- The air gets thin high up, and deep water crushes you.
+- Loose slime and honey blocks fall like sand.
+- New enchantments: Kinetic Protection, Reflective, Pullback, Tumbler and Stomp. New potions: Clarity, Vertigo and Acclimation.
 
-### The world reacts
-Sprint into doors and gates to fling them open, crash into note blocks, ring bells, press wooden buttons by running into them, turn grass to path by landing hard (`kineticDoorOpening`, `kineticNoteBlocks`, `kineticBellRinging`, `kineticButtonPressing`). Falling sand strips logs and scrapes copper (`sandBlasting`). Bounce off slime in any direction, walls and ceilings included, with an optional camera turn (`slimeBounce`; client `rotateCamera`, `rotateCameraOnlyWhenFlying`). Beds and honey have their own landings; seats, cushions, sofas and stools (`#fullstop:springy`, blocks and entities) land as beds do, on a ship's deck too. Pointed dripstone and Supplementaries' bamboo spikes hurt more the faster they are met at their point: a landing on an upward tip costs from 3 m/s (a hop onto it), a hanging tip hurts a jump only from a ceiling's speed, and a point's side is a plain block (`pointedBlocks`, `dripstoneDamageMultiplier`; a data pack adds pointed blocks in `data/<namespace>/fullstop/pointed_blocks/`). Skim across water at a shallow angle, dive clean, or belly flop (`bellyFlopFactor`, `sprintingBellyFlops`). Honey and soul sand slow you beside them too. Powder snow, cobwebs and berry bushes cushion a fall (`#fullstop:catching`, `stuckBlocksCushion`). The stonecutter's saw cuts whoever stands on the blade (the strip across the middle of its top; the edges are safe): half a heart every half second, a slow, the saw's sound and configurable effects, Majrusz's Progressive Difficulty's Bleeding by default where that mod is installed (`Hazards.stonecutter`: `enabled`, `damage`, `intervalTicks`, `hurtsMobs`, `slownessTicks`, `slownessAmplifier`, `sound`, `soundVolume`, `effects` as `<id>:<amplifier>:<ticks>`, given without their swirls unless `effectParticles` is on (Majrusz's blood drops stay); death message "was cut up by a stonecutter"). A body's own impact plays the block's fall sound and throws its chips only from `impactEffectsMinSpeed` (12 m/s lost: a fall of 3 blocks or more, as vanilla; a jump, a step down a block or a walk into a wall are silent).
+## With other mods
 
-### The body reacts
-Speed blows fire out (`windPutsOutFire`). Sustained high G brings tunnel vision, muffled sound and blackout (with Simple Voice Chat the voices you hear are muffled the same way; client `voiceChatMuffle`); spinning long makes you dizzy (`enableGForceEffects`, `minGForceThreshold`, `maxGForceThreshold`, `spinNauseaThreshold`, `spinNauseaTurns`). A step up is never felt, your own or your mount's (a horse lifts its rider a whole block in one tick, a camel one and a half; the Step Height attribute counts), nor is getting on or off a vehicle or a teleport; landings, crashes, turns and launches are. Air thins at altitude and deep water crushes you from `deepWaterStartDepth` (63 blocks of still water overhead) and `pressureDamageDepth` (95), by the liquid's density and the local gravity (`Pressure Simulation`, `pressureByWeight`). A whole space suit is a supply of air (`spaceSuitsGiveAir`, Camafy's `#camafy:space_suits`): no air is lost to thin air, a vacuum or deep water while an Ad Astra suit's tank holds oxygen (drawn on as Ad Astra does) or the suit has no tank; the pressure of the deep still hurts. Respiration is renamed Better Breathing and slows thin-air suffocation. Death messages name the fatal speed, for deaths a spike, cactus or bush deals right after a slam too (`#fullstop:impact_speed`; `deathMessageAppend`). Something that flies past you at 20 blocks a second or more, within 5 blocks, tilts the camera a little toward the side it passed on, judged by how it flies (a teleport, a pet following you or `/tp`, never tilts it; aboard a ship only what moves over the ground at that speed itself counts, never your own ship, its rotors or what stands still beside its way), with a hit's tilt curve and the game's Damage Tilt option (client `flybyTilt`, `flybyMinSpeed`, `flybyMaxMiss`, `flybyStrength`, `flybyMaxStrength`, `flybyCooldownSeconds`).
+- Valkyrien Skies: ships have weight, crash into terrain, mobs and each other, bounce off slime and stick to honey. A hard stop throws you off the deck.
+- Create: contraptions, gears, water wheels and flywheels push, hurt and break things.
+- Gravity Unbound, VS Genesis and Ad Astra: impacts follow the local gravity. A space suit gives you air in space.
+- Open Parties and Claims: your own crashes don't break blocks in your claim.
+- Trials Chambers: a mace smash that hits spares you the fall.
+- Simple Voice Chat: a blackout muffles the voices.
+- Dimensional Doors: landing in Limbo is harmless.
 
-- **Effects**: Clarity (resists G effects), Vertigo (amplifies them), Sprain (a limp after a hard landing), Concussed (a head-first impact that hurts, a ceiling flown or bounced into: dizzy while it lasts, blind for a moment, g-forces felt as under Vertigo; longer and stronger the harder the blow; `concussions`, `concussionStrength`), Acclimation (the high-altitude Water Breathing; brewed with a phantom membrane).
-- **Attributes**: Kinetic Dampening (reduces impact damage; leather gives some) and Lung Capacity.
-- **Enchantments**: Pullback (the opposite of Knockback), Reflective (armour that throws kinetic energy back), Kinetic Protection (armour against impacts, and against the part of an attack a moving attacker's speed adds, never the weapon's own damage: `kineticProtectionAttackSpeed`; twice as strong against a mace smash's fall bonus, helmet: `kineticProtectionMaceSmash`), Tumbler (boots I to III, registry id `fullstop:acrobat`: a chance to roll out of a landing for half its damage, or rarely land perfectly for none; `Enchantments` section) and Stomp (boots I to III: land on a creature and it takes 20/40/60 percent of your landing's damage, which you are spared).
+CustomNPCs doesn't work with Full Stop!: its NPCs don't look at players.
 
-### Valkyrien Skies
-- **Ship weight** (`Ship Weight`; formerly the WeightRS mod, whose settings import): what stands on a ship weighs it down, jumping off kicks it, landing on it slams it, as a two-body exchange with the ship's effective mass where you stand. `/fullstop ship weight on|off` switches it per ship.
-- **Ship collisions** (`Ship Collisions`): a moving ship knocks away and hurts what it hits (the seated pilot gets the credit), crushes what it pins, collides with whatever runs into it as two bodies, and crashes into terrain the way its materials say: at each contact the weaker block gives, by toughness = hardness x (VS mass / 1000 kg)^`massInfluence`, paid from the ship's kinetic energy (`breakMinSpeed`, `terrainEnergyFraction`, `breakCostMultiplier`, `shipVsShipBreaking`, `mutualBreakRatio`, `crushPinnedShips`, `shipShoveLimit`, `shipClashSweep`). Hulls are solid at any speed (`solidHulls`). Ships plough through canopies and soft plants (`sweepVegetation`, `sweepMinSpeed`, `sweepPlacedLeaves`); every impact sounds like both blocks that met (`impactSounds`). Soft hull blocks hit softly (`#fullstop:cushioning`, `softStrikeDamage`). Ships joined by VS joints, honey glue or Camafy's joints are one machine and never crash into each other.
-- **Slime and honey ships**: slime hulls and floors bounce ships back at `slimeRestitution`; honey sticks and glues the two where they touched until pulled apart harder than `honeyGlueStrength` (`honeyGlue`, `honeySoftening`).
-- **Ship riders** (`Ship Riders`): what rides a ship keeps the momentum the ship loses when it stops, lurches or spins up harder than riders can hold (`deckMomentum`, `deckGrip` 9.81, `deckThrowLift`, `deckMomentumSeated`, `releaseLeavingRiders`); a steady turn carries them round; riders anchored to the deck (slime, honey, Gravity Unbound's plating, Surface Cling) stay put, and one with a wall of the ship right beside it is taken along by that wall, hurt only by a crash. A jump on a moving ship stays with the ship (`jumpsRideTheDeck`): inside a cabin it comes down where it began, on the open deck the jumper keeps the momentum it left with and the wind of the ship's speed pulls it back (`deckWind`).
-- **Punch a ship** (`punchShips`, `punchShipImpulse`, `punchShipEnchantBonus`), **TNT goes off on impact** (`tntImpacts`, `tntImpactMinSpeed`, `tntImpactInstantSpeed`), **pistons move ships** (`pistonsPushShips`, `pistonShipReaction`, `pistonPushMassKg`), **hulls press buttons and plates** (`shipRedstone`, `shipWeightedPlateKgPerSignal`), **sonic booms** from a hull past 343 m/s and a supersonic rotor's roar (`shipSonicBooms`). Crashes work on every VS physics backend (PhysX and Jolt through VS's collision events, KRUNCH_CLASSIC through Camafy's detection).
-- Tags: `#fullstop:ship_unbreakable`, `#fullstop:ship_sweepable`, `#fullstop:ship_immune`, `#fullstop:bouncy`, `#fullstop:gluey`, `#fullstop:sticky`.
+## Installation
 
-### Create
-With Create (`enableCreateCompat`, `Create` section): every moving contraption strikes what it runs into as a ship's hull does (`contraptionImpacts`, `contraptionDamageMultiplier`, `gentlePushSpeed`), breaks or is broken by terrain and ships (`contraptionTerrainImpacts`, `contraptionBlocksBreak`), loads its network with stress and jams against what won't give (`contraptionImpactStress`, `contraptionStressPerImpact`); Create's own train damage stands down (`contraptionsReplaceTrainDamage`); standing on a turning bearing turns your view with it (`contraptionRidersTurn`); supersonic arms boom (`contraptionSonicBooms`). Meshing gears draw in and crush whoever is caught in their nip and jam under the body (`gearHazards`, `gearPullStrength`, `gearDamage`, `gearMinRpm`, `gearJamStress`, `gearFlingSpeed`); a single fast gear flings; water wheels sweep you off and hold you under (`waterWheelHazards`, `waterWheelHoldSeconds`); gears push ships and cars (`gearsPushShips`, `gearsPushVehicles`). Death messages per kind ("was caught in the gears", "was hit by Steve's train"). Tag `#fullstop:contraption_immune`; damage type `fullstop:contraption`.
+Full Stop! needs Forge 47.4 or later and [Camafy](https://github.com/CamaCraft/Camafy) 0.1.170 or later. Put both jars in the `mods` folder of the server and of every client, in the same versions.
 
-### Compatibility
-- **Gravity Unbound**: impacts are measured in your gravity frame; momentum exchanged with the mod stays in world space.
-- **Zero and low gravity** through Camafy (Gravity Unbound's fields, VS Genesis' space, Ad Astra, the `forge:entity_gravity` attribute): in zero gravity nothing is a fall, a floating body weighs nothing on a ship, loose slime and dripstone don't fall; on the Moon grip, lift and weight are a sixth.
-- **Movement mods**: what another mod scripts (MKW's karts, grapples, meteors) is claimed through Camafy's `PhysicsOwnership` and left alone; a Camafy NPC tagged `fullstop_body` is a body like any mob.
-- **Iron's Spells 'n Spellbooks**: its slam damage stands down for Full Stop's on the same hit (`ironsSpellbooksSlamDamage`). **Dimensional Doors**: landings in Limbo are harmless (`limboLandingsHarmless`); a fall distance a mod set below zero is a cushion (`fallCushionsHonoured`). **Trials Chambers' mace**: a smash that lands takes the smasher's fall, as in vanilla 1.21 (`maceSmashSparesTheFall`, Enchantments section, on): when the mace's smash (a critical hit after a fall of more than a block, not in elytra flight) deals its damage to a living target, the smasher stops falling where the blow landed (its vertical speed set to 0.01 and sent to its client, as 1.21's mace does) and only the drop from there to the ground is a fall, at any height; until the landing the server bills no more than a drop from the blow would cost, so a client that hears of the stop a tick late is not billed the fall either. A miss, a hit that is no smash, any other weapon and the smasher's next fall cost what they always did; a Wind Burst bounce is a fall of its own from its top, as in 1.21. The smash's damage is not changed. Off: the smasher's landing is billed by its speed, as before 2.0.17. **Pehkui**: a body grown larger is judged at its own size (its measured speed divided by its motion scale), so a giant's walk, jump and fall cost what a normal body's would; a shrunk body keeps its real, slower speed.
-- **Bosses keep their arenas** (`bossesKeepTheirArenas`, on): a boss's own leaps, lunges and slams break, crack and crater no block and never hurt it, it never sinks into sand or snow at speed, and what it shoots or calls up (a body whose owner is a boss) breaks no block either; a player or mob it throws breaks blocks as before, and so does a boss a player rides. A boss is an entity type of `#fullstop:arena_bosses` (which takes in `#forge:bosses` and `#c:bosses`, where mods list theirs, and adds the warden, the elder guardian and Mowzie's Mobs' bosses) or one whose own class or package is named for a boss. `/fullstop weigh <entity>` says how a body is judged.
-- **Minigames and safe areas** (Camafy's `MatchPolicies`): a host can switch three things off for the bodies it holds. `fullstop:phasing` (rule `block_phasing`): no pass through loose blocks at speed, they stay solid; `fullstop:block_breaking` (rule `impact_block_breaking`): the body's impacts, and what it steers, throws or shoots, change no block; `fullstop:impact_damage` (rule `impact_damage`): the body's own landings and crashes do not hurt it. A game of Spleef switches the first two off, or a fall onto the next floor of snow goes through it. The rule `impact_physics` still switches all of Full Stop off for a body.
-- **Airless worlds** (`airlessLifeSpared`, on): the vacuum and its cold leave alone what does not breathe (`#fullstop:needs_no_air`: golems, armor stands, summoned weapons and spirits such as Iron's Spells' summoned swords; Full Stop's data puts the same tag into Ad Astra's `can_survive_in_space`), what Ad Astra lists as living there (`lives_without_oxygen`, `can_survive_in_space`, `can_survive_extreme_cold`: the star crawler, the lunarians) and every mob the airless place spawned itself (natural spawns, generated land, structures, spawners; it is marked for good as it spawns, and Ad Astra's oxygen and cold damage are turned away from it too). A mob brought there, hatched from an egg or bred there still suffocates and freezes.
-- **Tags**: fragile, crackable, cushioning, phaseable, engulfing, gravity-affected, slowing and the rest are block tags under `data/fullstop/tags/`; `fullstop:physics_blacklist` keeps entities out of the physics, `fullstop:physics_projectiles` opts modded projectiles in, `fullstop:fall_damage_immune` spares a type its landings as vanilla spares a cat (cats, ocelots, Alex's Mobs' snow leopards and tigers), and so does vanilla's `minecraft:fall_damage_immune` (`vanillaFallImmunityHonoured`); `fullstop:kinetic_immune` spares a type every impact (the ghast, the wither, and the pack's flyers and floaters: bats, bees, phantoms, Spelunkery's dust bunny, the Aether's and Twilight Forest's flyers, Alex's Mobs' birds and insects, Iron's Spells' summoned weapons). `fullstop:riding_blacklist` and `fullstop:riding_allowed` say what a landing never rides, and what it rides although a general rule says no.
-- **Debug**: F3+V draws the collision rays (red hits, yellow touching, green clear; ship hits in magenta), a moving ship's rays, projectiles' swept paths, each contraption's coming path and each gear's catch ring.
-
-### Advancements
-A tab of its own, each earned by something Full Stop judged: Ouch, that hurts! (first kinetic damage), Terminal velocity (a landing at 50 m/s survived), Belly flop, Bouncy (slime at 20 m/s), Crater maker, Hit by a ship, Flattened (killed by a ship, hidden), Boom (a sonic boom), Thunderscreech (ten seconds near a supersonic rotor), Mid-air collision (two of your projectiles meeting). The triggers are criteria `fullstop:<name>` a data pack can reuse.
+Remove the old WeightRS mod if you have it. Full Stop! replaces it and imports its settings.
 
 ## Commands
 
-`/fullstop` (alias `/weightrs`) needs operator level 2, or `fullstop.command.fullstop` from a permissions mod (LuckPerms, through Camafy's `Permissions`).
+All commands need operator level 2 or the permission.
 
-| Command | What it does | Node |
+| Command | What it does | Permission |
 |---|---|---|
-| `/fullstop weigh <targets>`, `/fullstop weigh held` | Camafy's weight of entities or the held item | `fullstop.command.fullstop` |
-| `/fullstop ship info` | The nearest ship's mass, motion, grace and weight switch | `fullstop.command.fullstop` |
-| `/fullstop ship weight [<ship id>] on\|off`, `... list` | Whether a ship takes the weight of what is on it | `fullstop.command.fullstop.ship.weight` |
+| `/fullstop weigh <targets>` | Shows how much entities weigh | `fullstop.command.fullstop` |
+| `/fullstop weigh held` | Shows how much the item in your hand weighs | `fullstop.command.fullstop` |
+| `/fullstop rideable <targets>` | Tells whether a landing would ride an entity, and why not | `fullstop.command.fullstop` |
+| `/fullstop ship info` | Shows mass and motion of the nearest ship | `fullstop.command.fullstop` |
+| `/fullstop ship weight [<ship id>] [on\|off]` | Switches whether a ship takes the weight of what is on it | `fullstop.command.fullstop.ship.weight` |
+| `/fullstop ship weight list` | Lists the ships with their weight switched off | `fullstop.command.fullstop.ship.weight` |
 
 ## Configuration
 
-`<world>/serverconfig/fullstop-server.toml`, sections `General settings`, `Kinetic Damage settings`, `Projectile settings`, `Projectile Collisions`, `Entity Collisions`, `Entity Riding`, `Bounces and booms`, `Pressure Simulation`, `Hazards`, `Enchantments`, `Ship Weight`, `Ship Collisions`, `Ship Riders`, `Create`, `Pistons`, `IronsSpellbooks`, `DimDoors`; every key is explained beside its value, and a `configVersion` carries renamed keys over (the old depth keys `deepWaterStartLevel` and `pressureDamageStartDepth`). The G-force thresholds are server settings (gameplay, shifted per player by Clarity and Vertigo). `config/fullstop-client.toml` (`Client settings`): the bounce camera (`rotateCamera`, `rotateCameraOnlyWhenFlying`), the volume of a supersonic rotor's cracks (`shockTrainVolume`), the shock cones behind anything faster than sound (`machCones`, `machConeOpacity`), the blackout of running out of air only near the end of the air bar (`blackoutOnlyWithoutAir`), the fly-by tilt (`flybyTilt` and the keys after it) and the blackout's muffle on Simple Voice Chat's voices (`voiceChatMuffle`). Known incompatibility: CustomNPCs (its NPCs don't look at players).
+- `<world>/serverconfig/fullstop-server.toml` has damage, block breaking, ships and Create.
+- `config/fullstop-client.toml` has camera, blackout and sound effects.
+- `config/camafy-weight.toml` has the weight of mobs, items and blocks.
 
-## Building
+Every option is explained in the file. These are the ones people ask for:
 
-Java 17, Forge 1.20.1: `./gradlew build` after Camafy's `./gradlew publishToMavenLocal`; the jar that bundles MixinExtras and MixinSquared is the `-all` one in `build/libs`. `./gradlew runGameTestServer` runs the gametests (`-Pcreate` adds Create's, `-PmaceTests` puts Trials Chambers on the runtime for the mace smash tests, `KineticProtectionTests` and `MaceSmashLandingTests`); `./gradlew test` runs the unit tests (the voice low-pass). In-game checks: `TESTING_CHECKLIST.md`; the history: `CHANGELOG.md`.
+| Option | Default | What it does |
+|---|---|---|
+| `fallDamageMode` | `KINETIC` | `VANILLA_PARITY` makes impacts hurt exactly like a vanilla fall at the same speed |
+| `kineticDamageMultiplier` | 1.0 | Scales the damage of all falls and crashes |
+| `kineticBlockBreaking` | true | Impacts crack and break blocks |
+| `ownClaimImpactsSpared` | true | Your crashes spare the blocks in your own claims |
+| `enableEntityRiding` | true | Landing on a mob, boat or minecart rides it |
+| `enableGForceEffects` | true | Tunnel vision and blackouts |
+| `enablePressureSimulation` | true | Thin air and the pressure of deep water |
+| `enableGravityBlocks` | true | Loose slime and honey blocks fall |
+| `breakTerrain`, `hullDamage` | true | Ships break terrain and get damaged |
+| `rotateCamera` (client) | true | Slime bounces turn the camera |
+| `flybyTilt` (client) | true | Fast objects that pass you tilt the camera |
 
-## Licence
+Data packs can change what Full Stop! does to a block or a mob. The tags are in `data/fullstop/tags/`:
 
-GPL-3.0 (`LICENSE.md`): copy, distribute and modify it as long as any derivative work is GPL-3.0 too, with its source available.
+- Blocks: `fragile`, `crackable`, `cushioning`, `phaseable`, `engulfing`, `springy`, `gravity_affected` and `ship_unbreakable`
+- Entity types: `kinetic_immune` (no impact damage), `fall_damage_immune` (no landing damage), `physics_blacklist` (ignored completely), `riding_blacklist` and `arena_bosses`
+
+## For developers
+
+You need Java 17. Run `./gradlew publishToMavenLocal` in Camafy first, then `./gradlew build` here. Use the jar in `build/libs` that ends in `-all`.
+
+`./gradlew runGameTestServer -PshipTests` runs the game tests. Add `-Pcreate` for Create's and `-PmaceTests` for Trials Chambers'. `./gradlew test` runs the unit tests. [TESTING_CHECKLIST.md](TESTING_CHECKLIST.md) lists what to check by hand, and all changes are in the [changelog](CHANGELOG.md).
+
+A minigame mod can switch parts of Full Stop! off for its players through Camafy's `MatchPolicies`: `fullstop:phasing`, `fullstop:block_breaking` and `fullstop:impact_damage`.
+
+## License and credits
+
+GPL-3.0, see [LICENSE.md](LICENSE.md).
+
+Full Stop! started as a fork of [Velocity Based Damage Deluxe](https://www.curseforge.com/minecraft/mc-mods/velocity-based-damage-deluxe) by kawaiicakes. It is inspired by [Collision Damage](https://www.curseforge.com/minecraft/mc-mods/collision-damage) by fonnymunkey.

@@ -41,10 +41,9 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * ship's poses of last tick and this one, interpolated, as {@link ShipHullClash} follows them
  * through another hull - and every world block the cube passed through is looked at. So the tips
  * of a spinning arm, which move ten blocks a tick along an arc, clear what they swept between two
- * poses, not only what they happen to overlap at tick time (the owner's spinning arm passed
- * through the leaves it was placed among: only the cells under the arm at each tick were ever
- * tested, and, those leaves being placed, none of them gave). A hull too big to list its blocks
- * ({@link ShipHullClash}: more than 16384) is swept the old way, over the region its bounds moved
+ * poses, not only what they happen to overlap at tick time (testing only those cells would let a
+ * spinning arm pass through leaves it was placed among). A hull too big to list its blocks
+ * ({@link ShipHullClash}: more than 16384) is swept more coarsely, over the region its bounds moved
  * through.</p>
  *
  * <p>Natural leaves go at the sweep speed; leaves a player placed (a hedge, a leaf roof) at

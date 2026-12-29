@@ -27,12 +27,10 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.fmt;
 import static net.camacraft.fullstop.gametest.ShipCollisionTests.report;
 
 /**
- * Ships scaled down ({@code /vs scale}) meeting the ground. The owner's report: a one-block ship at 0.25 dropped
- * on the ground "started rolling, then picked up speed exponentially until it launched away" (with a sonic boom),
- * and a bigger one took the player 60 million blocks away. VS scales a ship's lengths but builds its inertia from
- * its blocks in shipyard units, so a push sized by the unscaled moments was sixteen times what a quarter-size ship
- * answers to, and every contact spun it up more ({@code ShipInertia}, {@code ShipImpulses}). These drop scaled
- * ships and demand that they settle: bounded speeds, no launch, at rest near where they fell.
+ * Ships scaled down ({@code /vs scale}) meeting the ground. VS scales a ship's lengths but builds its inertia from its
+ * blocks in shipyard units, so a push sized by the unscaled moments is sixteen times what a quarter-size ship answers
+ * to, and every contact spins it up more until it launches away ({@code ShipInertia}, {@code ShipImpulses}). These drop
+ * scaled ships and demand that they settle: bounded speeds, no launch, at rest near where they fell.
  *
  * <p>Compiled only with {@code -PshipTests} (real VS ships); the scale goes through VS core's own
  * {@code scaleShip}, by reflection (its interface isn't on the test classpath).</p>

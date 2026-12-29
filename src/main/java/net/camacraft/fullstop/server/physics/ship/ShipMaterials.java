@@ -168,9 +168,8 @@ public final class ShipMaterials {
     /**
      * Whether a hull moving at {@code hullSpeed} (m/s) where it meets the block sweeps it: natural vegetation at any
      * sweeping speed; leaves a player placed (a hedge, a leaf roof) only with {@code sweepPlacedLeaves} on, or when the
-     * hull hits them at {@code sweepPlacedLeavesMinSpeed} or faster (the owner's spinning arm passed through the leaves
-     * it was placed among without breaking one: placed leaves are still leaves to a hull at speed; a raft drifting
-     * into a hedge at the sweep speed leaves it).
+     * hull hits them at {@code sweepPlacedLeavesMinSpeed} or faster (placed leaves are still leaves to a hull at speed,
+     * such as a spinning arm; a raft drifting into a hedge at the sweep speed leaves it).
      */
     public static boolean sweepableAt(BlockState state, double hullSpeed) {
         if (!sweepCandidate(state)) return false;

@@ -459,8 +459,8 @@ public final class ShipTerrainImpacts {
             beforeSeen = Math.max(beforeSeen, before);
             if (speed < floor) continue;
             if (piston && speed <= ShipPistons.PUSH_CONTACT_MPS) continue;
-            BlockPos posA = shipBlock(level, a, point, normal, 1.0);
-            BlockPos posB = shipBlock(level, b, point, normal, -1.0);
+            BlockPos posA = shipBlock(level, a, stateA, point, normal, 1.0);
+            BlockPos posB = shipBlock(level, b, stateB, point, normal, -1.0);
             BlockState blockA = posA != null ? loadedState(level, posA) : null;
             BlockState blockB = posB != null ? loadedState(level, posB) : null;
             hits.add(new ShipImpactSounds.Hit(point, speed, blockA, blockB));
@@ -800,6 +800,45 @@ public final class ShipTerrainImpacts {
             BlockPos pos = BlockPos.containing(inShip);
             BlockState state = loadedState(level, pos);
             if (state != null && !state.isAir()) return pos;
+        }
+        return null;
+    }
+
+    /** Blocks a hull is followed by between two looks for its block at a late contact. */
+    private static final double FOLLOW_STEP = 0.4;
+    private static final int FOLLOW_STEPS = 32;
+
+    /**
+     * The ship's block at a contact that may have reached the game late. VS reports where the hulls met, and the game
+     * sees the ship where its latest frame has it, up to that frame's span later: a raft rammed at 20 m/s flies off
+     * at 22, so two physics steps on it is 0.7 blocks away and none of it is left at the point. Where the plain look
+     * finds nothing, the point is carried along with the hull's own motion over that span, with a look every
+     * {@link #FOLLOW_STEP} blocks. Not where the hull there moves by its spin more than by its travel (a rotor's
+     * tip): what a spin crosses is {@link ShipHullClash}'s.
+     */
+    @Nullable
+    static BlockPos shipBlock(ServerLevel level, ShipRef ship, ShipTracker.State state, Vec3 point, Vec3 normal, double side) {
+        BlockPos found = shipBlock(level, ship, point, normal, side);
+        if (found != null || ship.isStatic()) return found;
+        double bySpin = state.angularVelocity().cross(point.subtract(state.position())).length();
+        if (bySpin > state.velocity().length()) return null;
+        double seconds = Math.min(ShipTracker.MAX_SWEEP_SECONDS, state.frameSeconds());
+        double travel = state.velocityAt(point).length() * seconds;
+        if (!(travel > 0.05) || !Double.isFinite(travel)) return null;
+        int steps = (int) Math.ceil(travel / FOLLOW_STEP);
+        if (steps > FOLLOW_STEPS) {
+            seconds *= FOLLOW_STEPS * FOLLOW_STEP / travel;
+            steps = FOLLOW_STEPS;
+        }
+        Vec3 at = point;
+        for (int i = 1; i <= steps; i++) {
+            at = at.add(state.velocityAt(at).scale(seconds / steps));
+            found = shipBlock(level, ship, at, normal, side);
+            if (found != null) {
+                debug("ship {}: its block at the contact at {} found {} blocks on (the contact reached the game late)", ship.id(),
+                        point, fmt(at.distanceTo(point)));
+                return found;
+            }
         }
         return null;
     }

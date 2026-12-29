@@ -219,12 +219,12 @@ public final class FullStopTags {
      */
     public static final TagKey<EntityType<?>> RIDING_ALLOWED = entityTag("riding_allowed");
 
-    // ---- cached tag answers (2026-10-23) --------------------------------------------------------------------------
+    // ---- cached tag answers --------------------------------------------------------------------------------------
     //
     // A tag test hashes the TagKey (a record: its hash is worked out again on every call) into the holder's tag set.
-    // The phaseable test ran for every block shape query near every moving body (PhaseableBlockMixin) and the
-    // blacklist test for every body every tick from several hooks: about 330 ms of every 30 s with 400 mobs walking
-    // about (pack harness perf_pack, spark). Their answers only change when tags (re)load.
+    // The phaseable test runs for every block shape query near every moving body (PhaseableBlockMixin) and the
+    // blacklist test for every body every tick from several hooks, which adds up with many mobs. Their answers only
+    // change when tags (re)load.
 
     private static volatile int epoch;
     /** Per entity type: (epoch << 1) | blacklisted, for the epoch it was read in. */

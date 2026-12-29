@@ -269,7 +269,7 @@ public final class ShipPistonTests {
 
     /**
      * A raft's own piston extending into a stone wall shoves the raft off it and breaks nothing: not the wall, not the
-     * raft's planks, not the piston (the owner's report: pistons on ships broke when they extended into the terrain).
+     * raft's planks, not the piston.
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = STRICT_BATCH)
     public static void aRaftsPistonPushingAWallBreaksNothing(GameTestHelper helper) {
@@ -419,10 +419,10 @@ public final class ShipPistonTests {
     }
 
     /**
-     * The owner's ship: a lone sticky piston, upside down on the ground, powered from behind. It pushes itself up off the
+     * A ship that is a lone sticky piston, upside down on the ground, powered from behind. It pushes itself up off the
      * ground a block (and stands on its head), and when the power goes its head pulls it back down: onto the ground, never
-     * into it (it went straight through the ground: its base is a moving block with no physics shape while it retracts,
-     * and the pull, once it had caught up with the head, was stopped short of all the speed it had).
+     * into it (its base is a moving block with no physics shape while it retracts, so the pull must not be stopped short
+     * once it has caught up with the head, or the ship goes through the ground).
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
     public static void anUpsideDownStickyPistonLiftsItsShipAndSetsItBackDown(GameTestHelper helper) {
@@ -453,6 +453,7 @@ public final class ShipPistonTests {
         double[] bottom = {Double.NaN, Double.NaN, Double.NaN};
         double[] lowest = {Double.POSITIVE_INFINITY};
         boolean[] pulling = {false};
+        long[] pulled = {0};
         Moved[] move = new Moved[2];
         helper.onEachTick(rig::record);
         // the lowest the piston's base got while it pulled the ship back down
@@ -472,6 +473,8 @@ public final class ShipPistonTests {
                     bottom[0] = bottomY(rig, base[0]);
                     power[0] = BlockPos.containing(behind);
                     move[0] = new Moved(rig);
+                    // said again: Forge reads a changed setting back from its file a moment later, and may find the one before
+                    if (raft) FullStopConfig.SERVER.pistonPushMassKg.set(20000.0);
                     level.setBlock(power[0], Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
                 })
                 .thenWaitUntil(() -> move[0].demandDone())
@@ -482,6 +485,9 @@ public final class ShipPistonTests {
                     level.setBlock(power[0], Blocks.AIR.defaultBlockState(), 3);
                 })
                 .thenWaitUntil(() -> move[1].demandDone())
+                .thenExecute(() -> pulled[0] = System.currentTimeMillis())
+                // a second of real time to come to rest (the test server ticks far faster than ships move)
+                .thenWaitUntil(() -> helper.assertTrue(System.currentTimeMillis() - pulled[0] >= 1000, "coming to rest"))
                 .thenExecuteAfter(AFTER, () -> {
                     bottom[2] = bottomY(rig, base[0]);
                     BlockState piston = level.getBlockState(shipPiston[0]);

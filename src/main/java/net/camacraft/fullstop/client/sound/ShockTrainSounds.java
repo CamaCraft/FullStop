@@ -47,7 +47,7 @@ public final class ShockTrainSounds {
     public static final double MAX_RATE = 20.0;
     /** Without word from the server for this long (ticks) a train ends. */
     private static final int LOST_TICKS = 60;
-    /** How many of the latest crack intervals the harness's measure averages. */
+    /** How many of the latest crack intervals the measure averages. */
     private static final int MEASURED = 16;
 
     private static final Map<Long, Train> TRAINS = new HashMap<>();
@@ -74,7 +74,7 @@ public final class ShockTrainSounds {
         train.update(packet, now);
     }
 
-    /** How many trains are cracking right now (for the harness and tests). */
+    /** How many trains are cracking right now (for tests). */
     public static int playing() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
@@ -86,12 +86,12 @@ public final class ShockTrainSounds {
         return TRAINS.size();
     }
 
-    /** Cracks played since the client started (for the harness). */
+    /** Cracks played since the client started (for tests). */
     public static int cracksPlayed() {
         return cracksPlayed;
     }
 
-    /** The mean of the latest crack intervals (ms) of any train, or 0 with fewer than two cracks (for the harness). */
+    /** The mean of the latest crack intervals (ms) of any train, or 0 with fewer than two cracks (for tests). */
     public static double measuredIntervalMillis() {
         double sum = 0.0;
         int n = 0;
@@ -104,7 +104,7 @@ public final class ShockTrainSounds {
         return n == 0 ? 0.0 : sum / n;
     }
 
-    /** The interval (ms) the server's rate asks for, of the fastest train, or 0 with none (for the harness). */
+    /** The interval (ms) the server's rate asks for, of the fastest train, or 0 with none (for tests). */
     public static double expectedIntervalMillis() {
         double best = 0.0;
         for (Train train : TRAINS.values()) {
@@ -174,7 +174,7 @@ public final class ShockTrainSounds {
         /** Shocks due so far: a crack plays each time it passes one. Starts at one so the first crack is immediate. */
         private double due = 1.0;
         private long lastCrackMillis = -1L;
-        /** The latest intervals between cracks (ms), for the harness. */
+        /** The latest intervals between cracks (ms), for tests. */
         private final ArrayDeque<Long> gaps = new ArrayDeque<>(MEASURED);
 
         Train(long id, boolean ship) {

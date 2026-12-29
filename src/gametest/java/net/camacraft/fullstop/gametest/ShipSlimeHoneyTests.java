@@ -86,7 +86,7 @@ public final class ShipSlimeHoneyTests {
     }
 
     // ------------------------------------------------------------------
-    // Slime on a ship's other faces (the owner's upside-down slime ship)
+    // Slime on a ship's other faces (an upside-down slime ship)
     // ------------------------------------------------------------------
 
     /**

@@ -80,8 +80,8 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
  * <p>The pass pairs this tick's projectiles among themselves, filed by the cells (16 blocks a side) their paths
  * cross, never through the level's entity sections. A pile-up (more than {@value #PILE_UP} in flight round one path,
  * or over {@value #MAX_PAIRS} pairs in one tick) is left alone and logged once a minute with its place: a trap that
- * shot for an hour into a chunk whose entities didn't tick left 11,641 darts that all moved in the tick the chunk
- * began to tick, and the pass of 2.0.4 took 60 s on them (the owner's server, 2026-11-23).
+ * shoots for a long time into a chunk whose entities don't tick leaves thousands of darts that all move in the tick
+ * the chunk begins to tick, and pairing them would stall the server until the watchdog stops it.
  */
 public final class ProjectileCollisions {
 
@@ -253,11 +253,9 @@ public final class ProjectileCollisions {
         }
 
         // Each projectile is filed under the cell (16 blocks a side) its box's centre is in, and a pair is looked for in
-        // the cells a path crosses, among this pass's own projectiles. Until 2.0.5 the level's entity sections were asked
-        // round each path (getEntities), which read every entity near it through whatever wraps an entity's box (Pehkui),
-        // and the pass grew as the square of the projectiles in one place: 11,641 darts a trap had shot into a chunk
-        // whose entities didn't tick all began to move in the tick the chunk did, and that tick took 60 s (the owner's
-        // server, 2026-11-23, the watchdog).
+        // the cells a path crosses, among this pass's own projectiles. Asking the level's entity sections round each path
+        // (getEntities) reads every entity near it through whatever wraps an entity's box (Pehkui), and grows as the square
+        // of the projectiles in one place: thousands of darts beginning to move in the same tick would stall the server.
         Long2ObjectOpenHashMap<List<Flying>> cells = new Long2ObjectOpenHashMap<>();
         for (Flying f : flying.values()) {
             cells.computeIfAbsent(cellOf(f.box.getCenter()), k -> new ArrayList<>()).add(f);

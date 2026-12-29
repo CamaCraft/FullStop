@@ -145,7 +145,7 @@ public final class ContraptionTerrainImpacts {
     private static final Map<AbstractContraptionEntity, Map<BlockPos, Grind>> OWN_GRIND = new WeakHashMap<>();
     /** Per contraption: the tick a held jam let go of it (contacts judged before then are forgotten). */
     private static final Map<AbstractContraptionEntity, Long> RELEASED = Collections.synchronizedMap(new WeakHashMap<>());
-    /** The last contacts judged, per contraption id (for the game tests and the harness). */
+    /** The last contacts judged, per contraption id (for tests). */
     private static final Map<Integer, List<Contact>> RECENT = Collections.synchronizedMap(new HashMap<>());
     private static final Map<Level, Stats> STATS = Collections.synchronizedMap(new WeakHashMap<>());
 

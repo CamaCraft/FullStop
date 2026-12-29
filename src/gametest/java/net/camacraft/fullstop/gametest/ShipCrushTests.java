@@ -44,15 +44,15 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.fmt;
 import static net.camacraft.fullstop.gametest.ShipCollisionTests.report;
 
 /**
- * The owner's three reports of 2026-10-04 about ships:
+ * Ships against ships, TNT and hits:
  * <ul>
- *   <li>"I can't break blocks on valkyrien skies ships using other heavier ships": a 3x3x3 obsidian ship (135 t)
- *       against a one-plank ship (500 kg). Lying on the ground under the cube, or pinned against a wall, the plank
- *       has nowhere to go and breaks ({@code crushPinnedShips}); free in the air it breaks when the cube comes too fast
- *       for it to be shoved aside ({@code shipShoveLimit}), and is only shoved by a slow one;</li>
- *   <li>"TNT that is on a vs ship or is a vs ship should explode on impact" ({@code tntImpacts}): a ship that is one
- *       TNT block dropped from high (at once) and from low (lit, a short fuse), TNT on the ground under a falling
- *       hull, a TNT ship rammed by another ship;</li>
+ *   <li>heavier ships break lighter ones: a 3x3x3 obsidian ship (135 t) against a one-plank ship (500 kg). Lying on the
+ *       ground under the cube, or pinned against a wall, the plank has nowhere to go and breaks
+ *       ({@code crushPinnedShips}); free in the air it breaks when the cube comes too fast for it to be shoved aside
+ *       ({@code shipShoveLimit}), and is only shoved by a slow one;</li>
+ *   <li>TNT on a ship, or a ship of TNT, explodes on impact ({@code tntImpacts}): a ship that is one TNT block dropped
+ *       from high (at once) and from low (lit, a short fuse), TNT on the ground under a falling hull, a TNT ship rammed
+ *       by another ship;</li>
  *   <li>hits on ships ({@code punchShips}): a fist, any item, Knockback, Pullback, sneaking, the old rule.</li>
  * </ul>
  */
@@ -434,7 +434,7 @@ public final class ShipCrushTests {
         tntBow(helper, 10, false);
     }
 
-    /** The same with the TNT low on the bow and the plank lying on a stone floor (the pack harness' rig). */
+    /** The same with the TNT low on the bow and the plank lying on a stone floor. */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
     public static void tntLowOnAShipsBowGoesOffAgainstAShipOnTheGround(GameTestHelper helper) {
         tntBow(helper, 11, true);
@@ -509,7 +509,7 @@ public final class ShipCrushTests {
      * a fist pushes it away; a stick as hard; a stick with Knockback II three times as hard; a sword with Pullback II
      * pulls it three times as hard toward the player; sneaking and a hit right after the player broke a block (the held
      * button mining on) push nothing. (The fake players' attack damage stays a fist's: their items' modifiers are never
-     * applied, so the item's own weight in the push isn't measured here; the pack harness' {@code fss_punch} does.)
+     * applied, so the item's own weight in the push isn't measured here.)
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
     public static void hitsPushShipsByWhatIsInHand(GameTestHelper helper) {
@@ -526,7 +526,7 @@ public final class ShipCrushTests {
                 new Hit("fist, right after breaking a block", ItemStack.EMPTY, false, true, 0.0)));
     }
 
-    /** {@code punchShipsAnyItem} off (the rule before 2026-10-04): a fist and a sword push, a pickaxe doesn't. */
+    /** {@code punchShipsAnyItem} off: a fist and a sword push, a pickaxe doesn't. */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = OLD_PUNCH_BATCH)
     public static void withAnyItemOffOnlyAFistOrASwordPushes(GameTestHelper helper) {
         hitRow(helper, 12, "hits with punchShipsAnyItem off", List.of(

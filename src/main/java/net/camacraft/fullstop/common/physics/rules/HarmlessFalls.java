@@ -17,14 +17,14 @@ import net.minecraft.world.entity.player.Player;
  * there at Y 512, a rift into it at Y 255) and lets them fall to the ground: its {@code PlayerEntityMixin} answers
  * {@code Player.causeFallDamage} with false at its head whenever the player is in Limbo ({@code ModDimensions
  * .isLimboDimension}: the level's key is {@code dimdoors:limbo}), so vanilla's fall never hurts a player there. Full
- * Stop's landing of a player in that world deals nothing now, as vanilla's would; side and ceiling impacts still hurt,
+ * Stop's landing of a player in that world deals nothing, as vanilla's would; side and ceiling impacts still hurt,
  * and mobs (which DimDoors leaves to vanilla's fall damage) land as anywhere.</p>
  *
- * <p><b>Vanilla's fall immunity</b> ({@code vanillaFallImmunityHonoured}, 2.0.19). Vanilla spares every type in the entity
+ * <p><b>Vanilla's fall immunity</b> ({@code vanillaFallImmunityHonoured}). Vanilla spares every type in the entity
  * tag {@code minecraft:fall_damage_immune} its fall damage (the bat, the bee, the blaze, the chicken, the golems and the
  * rest), and mods put their own there (Spelunkery's dust bunny, Cataclysm's bosses, the Aether's moas and whirlwinds,
- * Twilight Forest's ravens and ice cores: 80 types in the main pack). Full Stop's landing of such a body deals nothing
- * now, as vanilla's would; side and ceiling impacts still hurt it unless it is {@code fullstop:kinetic_immune} too.</p>
+ * Twilight Forest's ravens and ice cores). Full Stop's landing of such a body deals nothing, as vanilla's would;
+ * side and ceiling impacts still hurt it unless it is {@code fullstop:kinetic_immune} too.</p>
  *
  * <p><b>A negative fall distance</b> ({@code fallCushionsHonoured}). Vanilla only ever adds to a body's fall distance as
  * it drops and resets it to 0, so a negative one is a mod's cushion: the next that many blocks of fall don't count, and
@@ -34,9 +34,8 @@ import net.minecraft.world.entity.player.Player;
  * {@code checkFallDamage}, which every move of a body runs, a player's at each move packet) or at Full Stop's tick, and it
  * lasts the whole fall, however long; it ends when the fall distance is seen above 0 (the cushion used up, or a fall
  * counted afresh from the ground) or when the body has stood on the ground for {@link #CUSHION_GROUND_TICKS} ticks after
- * its landing. A first version kept it 3 ticks from the last tick it was seen at the end of a level tick: a player's
- * landing spared on its first reading was billed in full when the same stop was read again 3 ticks later (pack harness
- * {@code fs_limbo}, 14.38 at tick 27 of a 16-block drop whose plain twin landed at tick 24).</p>
+ * its landing. It must not expire a fixed few ticks after it was last seen: the same stop can be read again ticks after
+ * the first reading, and would then be billed in full.</p>
  */
 public final class HarmlessFalls {
 

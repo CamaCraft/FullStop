@@ -18,7 +18,7 @@ public final class ContraptionRidersClient {
 
     private static int lastContraption = -1;
     private static float lastAngle;
-    /** The total turn this has given the player since the game started (degrees; for the pack harness). */
+    /** The total turn this has given the player since the game started (degrees; for tests). */
     public static double turnedTotal;
 
     private ContraptionRidersClient() {

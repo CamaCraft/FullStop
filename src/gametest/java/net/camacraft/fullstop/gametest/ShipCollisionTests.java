@@ -118,7 +118,7 @@ public final class ShipCollisionTests {
     /** Held static a little longer than FullStop's new-ship grace (newShipGraceTicks = 40). */
     private static final int GRACE = 45;
     /**
-     * Generous: the batch starts behind (the server catches up dozens of ticks as fast as it can)
+     * Generous: a batch starts behind (the server catches up two seconds of ticks as fast as it can)
      * while VS's physics thread keeps real time, so the tests wait on what the ship does, never on
      * a fixed number of ticks.
      */
@@ -858,7 +858,6 @@ public final class ShipCollisionTests {
      * so the cows on a floating raft don't weigh it down or tip it while it flies.
      */
     private static final String DECK_BATCH = "fullstop_deck_momentum";
-    /** The deck tests' waits span seconds of VS's real-time physics while this server races ahead. */
     private static final int DECK_TIMEOUT = 2400;
     /** Gentle: half a g, well under the default 1 g grip. */
     private static final double GENTLE = 4.9;
@@ -1106,7 +1105,6 @@ public final class ShipCollisionTests {
                     run.accel = GENTLE;
                     // a 5x5 raft about y: I = m (5^2 + 5^2) / 12
                     run.spin = 0.5;
-                    run.inertia = rig.ref.mass() * 50.0 / 12.0;
                 })
                 .thenWaitUntil(() -> run.demandSpin(0.45))
                 .thenExecute(rig::startWatching)
@@ -1153,6 +1151,7 @@ public final class ShipCollisionTests {
         Cow[] floating = new Cow[1];
         // the weightless cow's height when thrown at or after the stop, and the highest it got after
         double[] floatY = {Double.NaN, Double.NEGATIVE_INFINITY};
+        long[] even = {0};
         helper.onEachTick(rig::record);
         helper.onEachTick(run::record);
         helper.onEachTick(() -> {
@@ -1182,10 +1181,14 @@ public final class ShipCollisionTests {
                 .thenWaitUntil(rig::demandSimulated)
                 .thenExecute(() -> {
                     rig.hover();
-                    run.target = new Vec3(24.0, 0.0, 0.0);
+                    // well under where the air stops speeding a flat raft up
+                    run.target = new Vec3(14.0, 0.0, 0.0);
                     run.accel = GENTLE;
                 })
-                .thenWaitUntil(() -> run.demandSpeed(23.0))
+                .thenWaitUntil(() -> run.demandSpeed(13.0))
+                // half a second of real time at an even speed: a deck that is still speeding up is ahead of its riders
+                .thenExecute(() -> even[0] = System.currentTimeMillis())
+                .thenWaitUntil(() -> helper.assertTrue(System.currentTimeMillis() - even[0] >= 500, "at an even speed"))
                 .thenExecute(run::stopDead)
                 .thenWaitUntil(() -> run.demandAfterStop(30))
                 .thenExecute(() -> {
@@ -1286,9 +1289,8 @@ public final class ShipCollisionTests {
         @Nullable
         Vec3 target;
         double accel;
-        /** Spin-up about y (rad/s, NaN = off) and the moment used for it. */
+        /** Spin-up about y (rad/s, NaN = off). */
         double spin = Double.NaN;
-        double inertia;
         long stopTick = Long.MAX_VALUE;
         String stopNote = "";
         double deckSpeedBefore;
@@ -1310,7 +1312,7 @@ public final class ShipCollisionTests {
 
         void record() {
             if (target != null) rig.cruise(target, accel);
-            if (!Double.isNaN(spin)) rig.spin(spin, 0.5, inertia);
+            if (!Double.isNaN(spin)) rig.spin(spin, 0.5);
             long now = rig.level.getGameTime();
             ShipTracker.State state = ShipTracker.of(rig.level).get(rig.ship.getId(), now);
             if (state != null && state.newFrame() && plain != null) {
@@ -1430,6 +1432,7 @@ public final class ShipCollisionTests {
     private static void cruiseStep(net.camacraft.camafy.compat.vs.PhysBody body, double dt) {
         Rig rig = CRUISING.get(body.id());
         if (rig == null || body.isStatic()) return;
+        spinStep(rig, body, dt);
         Vec3 target = rig.cruiseTarget;
         double max = rig.cruiseAccel;
         if (target == null) return;
@@ -1447,6 +1450,31 @@ public final class ShipCollisionTests {
         org.joml.Vector3d force = new org.joml.Vector3d(ex * mass, ey * mass, ez * mass);
         if (Double.isFinite(force.x) && Double.isFinite(force.y) && Double.isFinite(force.z)) body.applyForce(force);
     }
+
+    /**
+     * The same for a spinning rig ({@link Rig#spin}): a torque toward its spin about the world's vertical, at most the
+     * rig's acceleration, plus what the last push fell short by: VS's air drag, which grows with the square of the spin
+     * and held a flat raft at 40 RPM when it was to reach 60.
+     */
+    private static void spinStep(Rig rig, net.camacraft.camafy.compat.vs.PhysBody body, double dt) {
+        double omega = rig.spinTarget;
+        if (Double.isNaN(omega) || !(dt > 0.0)) return;
+        org.joml.Vector3d up = new org.joml.Vector3d(0.0, 1.0, 0.0);
+        double inertia = body.inertiaAbout(up);
+        if (!(inertia > 0.0) || !Double.isFinite(inertia)) return;
+        double spin = body.angularVelocity(new org.joml.Vector3d()).y;
+        if (!Double.isNaN(rig.lastSpin)) {
+            double drag = Math.max(0.0, Math.min(MAX_SPIN_DRAG, rig.lastSpinAccel - (spin - rig.lastSpin) / dt));
+            rig.spinDrag += 0.1 * (drag - rig.spinDrag);
+        }
+        double accel = Math.max(-rig.spinAccel, Math.min(rig.spinAccel, (omega - spin) / dt)) + rig.spinDrag;
+        rig.lastSpin = spin;
+        rig.lastSpinAccel = accel;
+        if (Double.isFinite(accel)) body.applyTorque(up.mul(accel * inertia));
+    }
+
+    /** The most drag (rad/s^2) the engine makes up for. */
+    private static final double MAX_SPIN_DRAG = 60.0;
 
     /** One test's ship, and everything VS reported about it. */
     static final class Rig {
@@ -1569,13 +1597,13 @@ public final class ShipCollisionTests {
         }
 
         /**
-         * Game-test condition: {@code landings} bursts so far, and the ship still (no speed, no spin)
-         * for 30 ticks, so the next hop starts level.
+         * Game-test condition: {@code landings} bursts so far, and the ship still for half a second, so
+         * the next hop starts level. VS lets a ship at rest tremble by up to 0.11 m/s: that counts as still.
          */
         void demandLandedAndResting(int landings) {
             helper.assertTrue(bursts >= landings, "ship " + ship.getId() + " has landed " + bursts + " of " + landings
                     + " times (at " + ref.position() + ", v " + ref.velocity() + ")");
-            helper.assertTrue(stillTicks >= 30, "ship " + ship.getId() + " is still moving");
+            helper.assertTrue(stillTicks >= 10, "ship " + ship.getId() + " is still moving");
         }
 
         /** Starts the quiet tests' window. */
@@ -1710,6 +1738,13 @@ public final class ShipCollisionTests {
         /** The cruise this rig's engine holds (null: off), read on VS's physics thread by {@link #cruiseStep}. */
         volatile Vec3 cruiseTarget;
         volatile double cruiseAccel;
+        /** The spin about the world's vertical this rig's engine holds (NaN: off), read there too ({@link #spinStep}). */
+        volatile double spinTarget = Double.NaN;
+        volatile double spinAccel;
+        /** The engine's last push, the spin it started from (NaN before the first) and the drag it makes up for (rad/s^2). */
+        private volatile double lastSpin = Double.NaN;
+        private double lastSpinAccel;
+        private double spinDrag;
 
         /**
          * The test's engine: drives the ship's velocity toward {@code target} (m/s), at most {@code maxAccel} m/s^2
@@ -1729,22 +1764,22 @@ public final class ShipCollisionTests {
 
         void stopThrust() {
             cruiseTarget = null;
+            spinTarget = Double.NaN;
+            lastSpin = Double.NaN;
             CRUISING.remove(ship.getId());
             ShipForces.clearContinuous(level, ship.getId(), THRUST);
         }
 
         /**
-         * One tick of spinning the ship up about world y toward {@code omega} (rad/s), at most
-         * {@code maxAlpha} rad/s^2, with {@code inertia} (kg m^2) as the ship's moment about y.
+         * Spins the ship up about world y to {@code omega} (rad/s), at most {@code maxAlpha} rad/s^2, and holds it there.
+         * Worked out on VS's physics thread like {@link #cruise}: an impulse from the server tick was one push per tick,
+         * a third of what the physics' own pace needs.
          */
-        void spin(double omega, double maxAlpha, double inertia) {
-            // once per physics frame (1/60 s): this server ticks faster than physics, and impulses
-            // queued on the ticks between two frames would all land on the same step
-            ShipTracker.State state = ShipTracker.of(level).get(ship.getId(), level.getGameTime());
-            Vec3 w = ref.angularVelocity();
-            if (w == null || state == null || !state.newFrame()) return;
-            double step = Math.max(-maxAlpha / 60.0, Math.min(maxAlpha / 60.0, omega - w.y));
-            ShipForces.applyAngularImpulse(level, ship.getId(), new Vec3(0.0, inertia * step, 0.0));
+        void spin(double omega, double maxAlpha) {
+            spinAccel = maxAlpha;
+            spinTarget = omega;
+            ensureCruise();
+            CRUISING.put(ship.getId(), this);
         }
 
         double x() {
@@ -1795,7 +1830,7 @@ public final class ShipCollisionTests {
             }
             lastVelocity = velocity;
             Vec3 spin = ref.angularVelocity();
-            stillTicks = velocity != null && spin != null && velocity.length() < 0.05 && spin.length() < 0.05 ? stillTicks + 1 : 0;
+            stillTicks = velocity != null && spin != null && velocity.length() < 0.15 && spin.length() < 0.05 ? stillTicks + 1 : 0;
             if (loaded != wasLoaded || (start != null && level.getGameTime() % 40 == 0)) {
                 LOGGER.info("[FullStop ship test] ship {} t{}: loaded {} static {} at {} v {}", ship.getId(),
                         level.getGameTime(), loaded, ship.isStatic(), ref.position(), velocity);

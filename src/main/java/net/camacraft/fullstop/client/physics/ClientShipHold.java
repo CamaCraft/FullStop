@@ -18,17 +18,16 @@ import org.slf4j.Logger;
  * it yet, most often one made a moment ago: Shipify, a toolgun, an assembler). Valkyrien Skies holds it two ways:
  * <ul>
  *   <li><b>Its server</b> refuses the player's moves and sends the player back where the server has it ("moved while
- *   colliding with unloaded ships!"; the owner's log had 8 to 12 of them at every ship made). Vanilla takes a position
- *   from the server as a stop: the player's motion went to nothing. A player bouncing on slime that was made a ship a
- *   moment before was put back where it touched, bounce gone (the owner: "my player gets stuck at the point of contact
- *   with the slime"; harness {@code fsb_slime_fall} with {@code fsbFreshLead}: every such bounce cut, apex 0.23 blocks of
- *   6.33). Full Stop's server says when a position it sends is that hold ({@code ShipHoldPacket}); the player is then
- *   given back the motion it had when it was last where the server put it (its last few ticks are remembered), and
- *   held still until the server stops refusing, so the landing (and the bounce) happens again from there.</li>
- *   <li><b>Its client</b> cancels the player's moves while gravity goes on adding to its velocity: the player hung where
- *   it touched with its speed growing (WallJump Unbound's falling wind playing), then went into the deck at that speed
- *   or, set back by the server meanwhile, at none. Here the velocity and fall distance it came with are put aside while
- *   the hold lasts (the player hangs still and silent) and given back the tick it ends.</li>
+ *   colliding with unloaded ships!", several times for every ship made). Vanilla takes a position from the server as a
+ *   stop: the player's motion goes to nothing. A player bouncing on slime that was made a ship a moment before would be
+ *   put back where it touched, bounce gone, stuck at the point of contact. Full Stop's server says when a position it
+ *   sends is that hold ({@code ShipHoldPacket}); the player is then given back the motion it had when it was last where
+ *   the server put it (its last few ticks are remembered), and held still until the server stops refusing, so the
+ *   landing (and the bounce) happens again from there.</li>
+ *   <li><b>Its client</b> cancels the player's moves while gravity goes on adding to its velocity: the player would hang
+ *   where it touched with its speed growing (WallJump Unbound's falling wind playing), then go into the deck at that
+ *   speed or, set back by the server meanwhile, at none. Here the velocity and fall distance it came with are put aside
+ *   while the hold lasts (the player hangs still and silent) and given back the tick it ends.</li>
  * </ul>
  * {@code -Dfullstop.shipHoldKeepsMotion=false} turns both off.
  */
@@ -36,7 +35,7 @@ import org.slf4j.Logger;
 public final class ClientShipHold {
 
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** Read each tick (the harness switches it for its before/after). */
+    /** Read each tick, so tests can switch it. */
     public static volatile boolean enabled = !"false".equalsIgnoreCase(System.getProperty("fullstop.shipHoldKeepsMotion"));
 
     /** Ticks a hold by the server lasts after its last refused move (it refuses each move it is sent). */
@@ -57,7 +56,7 @@ public final class ClientShipHold {
     /** Client ticks left of a hold by the server; whether its position has yet to be matched to the player's past. */
     private static int serverHoldLeft;
     private static boolean serverHoldFresh;
-    /** Ticks the last hold lasted, how many holds there were and how many of them were the server's (for the harness). */
+    /** Ticks the last hold lasted, how many holds there were and how many of them were the server's (for tests). */
     private static int lastHoldTicks;
     private static int holds;
     private static int serverHolds;

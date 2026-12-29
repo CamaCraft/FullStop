@@ -44,11 +44,8 @@ import java.util.UUID;
 
 /**
  * Bodies and projectiles meeting in mid-air (Entity Collisions: {@link BodyCollisions}; Projectile
- * Collisions: {@link ProjectileCollisions}). Measured before these existed (default config): a pig
- * flung at 30 m/s flew straight through a hovering one (which got vanilla's 1 m/s nudge, nobody hurt),
- * two arrows or two eggs thrown at each other passed through each other untouched; with the old
- * experimental {@code entityCollisionDamage} collisions (removed 2026-10-17) on, two 10-hp pigs meeting head-on at 15 m/s each both
- * died (each billed from both sides).
+ * Collisions: {@link ProjectileCollisions}). Without them a flung pig flies straight through a hovering one and two
+ * arrows thrown at each other pass untouched. Damage is billed once per collision, not from both sides.
  *
  * <p>The bodies float (no gravity, no AI goals) so that a collision is the only thing that changes
  * their motion; each test waits until its lane ticks entities before starting (a lane loaded in the
@@ -601,10 +598,10 @@ public final class MidAirCollisionTests {
     }
 
     /**
-     * A pile-up (2.0.5): 1,200 arrows hovering in a four-block cube, each drifting a little, as a trap that shot for an
-     * hour into a chunk whose entities did not tick leaves behind in the tick the chunk begins to tick (11,641 darts on
-     * the owner's server, one tick of 60 s, the watchdog). The pass sees the pile, pairs none of them and stays short;
-     * two arrows shot head-on into the same cube a moment later meet as ever.
+     * A pile-up: 1,200 arrows hovering in a four-block cube, each drifting a little, as a trap that shot for an hour into a
+     * chunk whose entities did not tick leaves behind in the tick the chunk begins to tick (pairing them all can trip the
+     * watchdog). The pass sees the pile, pairs none of them and stays short; two arrows shot head-on into the same cube a
+     * moment later meet as ever.
      */
     @GameTest(template = FLAT, batch = BATCH, timeoutTicks = TIMEOUT)
     public static void aPileOfProjectilesIsLeftAloneAndTheTickStaysShort(GameTestHelper helper) {

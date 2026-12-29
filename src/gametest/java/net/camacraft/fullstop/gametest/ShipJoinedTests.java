@@ -18,10 +18,10 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.fillSet;
 import static net.camacraft.fullstop.gametest.ShipCollisionTests.report;
 
 /**
- * Ships held together by Valkyrien Skies' joints are one machine (the owner's rotor on a Clockwork phys bearing inside
- * an obsidian ship, which the two then broke up between them as crashes): Camafy's {@code Ships.joined} says which,
- * down a chain, and FullStop leaves such pairs out of its crash, clash, slime and deck-crash rules. Three floating
- * rafts glued in a row with Camafy's joints (the same joint API Clockwork's bearings use), and a fourth on its own.
+ * Ships held together by Valkyrien Skies' joints are one machine (a rotor on a Clockwork phys bearing inside a ship
+ * would otherwise have the two break each other up as crashes): Camafy's {@code Ships.joined} says which, down a chain,
+ * and FullStop leaves such pairs out of its crash, clash, slime and deck-crash rules. Three floating rafts glued in a
+ * row with Camafy's joints (the same joint API Clockwork's bearings use), and a fourth on its own.
  * Compiled only with {@code -PshipTests}.
  */
 @GameTestHolder(FullStop.MODID)

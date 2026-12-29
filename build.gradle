@@ -118,6 +118,10 @@ minecraft {
                 if (project.hasProperty('testOnly')) {
                     property 'fullstop.test.only', project.property('testOnly').toString()
                 }
+                // -PtestTickMillis=0: ticks as fast as they go, not 20 a second (src/gametest/.../mixin/GameTestPaceMixin)
+                if (project.hasProperty('testTickMillis')) {
+                    property 'fullstop.test.tickMillis', project.property('testTickMillis').toString()
+                }
                 // -PflowfunDebugOff=buoyancy,fumes,... (with -PflowfunTests): Flow Fun's modules left off, to bisect its effect
                 if (project.hasProperty('flowfunDebugOff')) {
                     property 'flowfun.debug.off', project.property('flowfunDebugOff').toString()
@@ -231,10 +235,9 @@ dependencies {
     // -------------------------
     // Create (optional: "Create Catastrophes", compat/create)
     // -------------------------
-    // CREATE BUILD SETUP READY (2026-10-02, create-contraptions agent): Create 6.0.8 (the pack's build, 6.0.8-289) and
-    // what its classes need at compile time are compileOnly in every build; -Pcreate puts the same set on the dev runtime
-    // (gametests in src/createTest). Never bundled: the jar and jarJar carry none of it. Everything that names a Create
-    // type lives in compat/create and is only loaded when Create is (CreateCompat.LOADED).
+    // Create 6.0.8 (6.0.8-289) and what its classes need at compile time are compileOnly in every build; -Pcreate puts the
+    // same set on the dev runtime (gametests in src/createTest). Never bundled: the jar and jarJar carry none of it.
+    // Everything that names a Create type lives in compat/create and is only loaded when Create is (CreateCompat.LOADED).
     compileOnly fg.deobf("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
     compileOnly fg.deobf("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}") { transitive = false }
     compileOnly fg.deobf("dev.engine-room.flywheel:flywheel-forge-api-${minecraft_version}:${flywheel_version}") { transitive = false }

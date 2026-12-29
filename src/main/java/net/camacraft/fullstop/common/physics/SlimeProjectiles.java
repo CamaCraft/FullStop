@@ -1,5 +1,6 @@
 package net.camacraft.fullstop.common.physics;
 
+import com.google.common.collect.MapMaker;
 import net.camacraft.camafy.compat.vs.ShipRef;
 import net.camacraft.camafy.compat.vs.Ships;
 import net.camacraft.fullstop.FullStopConfig;
@@ -23,14 +24,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collections;
 import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
- * Projectiles and dropped items on slime (the owner, 2026-10-10: "firework rockets don't bounce on slime blocks but they
- * should", arrows skip off slime at a shallow angle and stick when shot straight in, damped "so a player can't infinitely
- * skip an arrow across slime"; "Dropping slime block or slime ball items should be bouncy").
+ * Projectiles and dropped items on slime: firework rockets bounce, arrows skip off at a shallow angle and stick when
+ * shot straight in (damped, so an arrow can't skip across slime forever), and dropped slime balls and blocks bounce.
  *
  * <p>Vanilla gives slime's bounce only to what lands on it through {@code Entity.move}, and only straight up: an arrow
  * never moves that way (it ray-casts its own path and sticks into whatever it meets, slime too), and a firework rocket
@@ -43,19 +41,16 @@ import java.util.WeakHashMap;
  *   {@link #MIN_SKIP_MPS}, or past its last skip it sticks as on any block. Both sides decide the same way (an arrow
  *   is simulated on its watchers' clients too, and whether it stuck is never sent);</li>
  *   <li>a thrown snowball, egg, potion or ender pearl, and a fire charge or a ghast's fireball (a dragon's too, and
- *   Amendments' thrown fire and dragon charges: the owner, 2026-10-13, "fireballs are not bouncing on the slime and
- *   instead are exploding on contact"), in the tag bounce off
- *   slime at ANY angle (the owner, 2026-10-13: the shallow angle is for "pointy" things, which stick in slime when
- *   thrown straight in; "Ender pearls, eggs, etc should bounce at any angle", "Fireballs projectiles (fire charge)
- *   should bounce off slime too"), with the same restitution, friction and last skip. Only what is pointy
+ *   Amendments' thrown fire and dragon charges), in the tag bounce off slime at any angle, with the same restitution,
+ *   friction and last skip. Only what is pointy
  *   ({@link #pointy}: an arrow-like, {@code #fullstop:pointy_projectiles}) needs the shallow angle. A bounce is no
  *   hit: nothing shatters, splashes, hatches, teleports, sets fire or explodes until it really lands (too slow, or
  *   past its last skip), where it does what it always does. A fireball's thrust is turned with it, mirrored in the
  *   face, or it would fly straight back in;</li>
  *   <li>a firework rocket in the tag bounces off slime at any angle, with the same restitution and friction (its
  *   block hit is already Full Stop's: it skims instead of exploding on contact). A rocket held by a gliding player
- *   (attached to them) is the player's: it never bounces or sounds itself (the owner heard two bounces when flying
- *   into slime on a rocket);</li>
+ *   (attached to them) is the player's: it never bounces or sounds itself (that would be heard as a second
+ *   bounce);</li>
  *   <li>a dropped item in {@code #fullstop:bouncy_items} (slime balls, slime blocks) bounces off whatever it lands on
  *   or hits, giving back {@code bouncyItemRestitution} of its speed into it, until it is too slow to.</li>
  * </ul>
@@ -71,10 +66,10 @@ public final class SlimeProjectiles {
     /** Lifted off the face by this much (blocks) after a skip, so the next tick's ray doesn't start inside it. */
     private static final double LIFT = 0.02;
 
-    /** Skips so far, by projectile (both sides keep their own). */
-    private static final Map<Entity, Integer> SKIPS = Collections.synchronizedMap(new WeakHashMap<>());
-    /** The last bounce a projectile or item made, for the harness and the game tests. */
-    private static final Map<Entity, Bounce> LAST = Collections.synchronizedMap(new WeakHashMap<>());
+    /** Skips so far, by projectile: by identity, so both sides keep their own (in singleplayer the two copies are equal ones). */
+    private static final Map<Entity, Integer> SKIPS = new MapMaker().weakKeys().makeMap();
+    /** The last bounce a projectile or item made, for tests. */
+    private static final Map<Entity, Bounce> LAST = new MapMaker().weakKeys().makeMap();
 
     /** One bounce off slime: the velocity going in and coming out (blocks per tick), the face's normal and the angle above it. */
     public record Bounce(long tick, Vec3 in, Vec3 out, Vec3 normal, double angleDeg, int skips) {

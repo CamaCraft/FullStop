@@ -80,7 +80,7 @@ import static net.camacraft.fullstop.common.capability.FullStopCapability.grabCa
  *
  * <p>At any speed: the check looks ahead as far as the next physics frame can carry the hull, and
  * back through what the hull crossed in the latest frame, so a fast hull whose frames come late
- * or in bursts never passes through an entity (measured to 200 m/s). It is a swept test in the
+ * or in bursts never passes through an entity. It is a swept test in the
  * ship's own frame ({@link ShipSweptContact}): the entity's box follows its motion relative to the ship -
  * an arc round the spin axis of a turning ship - and only the ship's actual blocks count, met at
  * the face the box first reaches. The hull's velocity is only ever taken on the hull; extrapolated
@@ -89,7 +89,7 @@ import static net.camacraft.fullstop.common.capability.FullStopCapability.grabCa
  *
  * <p>A slime hull (a block in {@code fullstop:bouncy}) hurts nothing it hits: it springs the body
  * away at {@code slimeRestitution} instead of {@code entityRestitution}, from every side, as an
- * entity hitting slime bounces off it unhurt (the owner's slime ships).
+ * entity hitting slime bounces off it unhurt.
  *
  * <p>Never hit: entities riding this ship (seated, standing on its deck, or carried with it by VS at
  * all - VS goes on moving what just left a deck with the ship for a second), spectators, entities
@@ -318,8 +318,8 @@ public final class ShipEntityImpacts {
         // would, going by a velocity that hasn't caught up with the push. A slow hull's push is a contact, not a strike:
         // the face reaching the body within this tick pushes it now by as much as the face will have come into it by the
         // tick's end (the body ends the tick against the face, and moves with it); later than that, it waits. Pushed
-        // only once it had sunk in, a body the hull had given its speed slid ahead, slowed (on the ground to half its
-        // speed a tick), and was caught and kicked again - a push in jerks (the owner's stutter).
+        // only once it had sunk in, a body the hull had given its speed would slide ahead, slow (on the ground to half
+        // its speed a tick), and be caught and kicked again: a push in jerks.
         if (t > 0.0 && (gentle ? t > TICK_SECONDS : cooling)) return;
         double share = gentle && t > 0.0 ? 1.0 - t / TICK_SECONDS : 1.0;
 

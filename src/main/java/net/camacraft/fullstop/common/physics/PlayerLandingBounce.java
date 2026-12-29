@@ -2,6 +2,7 @@ package net.camacraft.fullstop.common.physics;
 
 import net.camacraft.camafy.compat.gravity.Gravity;
 import net.camacraft.camafy.compat.gravity.GravityFrame;
+import net.camacraft.camafy.compat.vs.ShipEntities;
 import net.camacraft.camafy.compat.vs.ShipRef;
 import net.camacraft.camafy.compat.vs.Ships;
 import net.camacraft.fullstop.FullStopConfig;
@@ -29,7 +30,7 @@ import java.util.List;
  * <p>A player landing on slime bounces on its own client at the moment it lands ({@code playerSlimeLandingsOnClient}),
  * with FullStop's slime restitution ({@link BounceMath#bounceVelocity}) and relative to the surface: the slime's face as
  * the world sees it (a Valkyrien Skies deck tilts it, a ship rolled over turns its underside up) and the deck's own motion
- * there. A player's client moves the player; the server's bounce ({@code BounceHandler}) sees a landing only through the
+ * there, unless the ship carries the player already. A player's client moves the player; the server's bounce ({@code BounceHandler}) sees a landing only through the
  * positions the client sends, a tick or two after it happened, and later still on a ship (Valkyrien Skies relays them
  * relative to the ship). Mobs and every other body stay with the server, which moves them itself.
  *
@@ -45,11 +46,19 @@ public final class PlayerLandingBounce {
     /** How far below the feet a ship's deck the body's box rests on by an edge or a corner is looked for (blocks). */
     private static final double BELOW_BOX = 0.5;
 
+    /** How long the local player still counts as a rider of the ship that last carried it (ticks). */
+    private static final int ABOARD_TICKS = 10;
+    /** The ship that carried the local player when it last met that ship's slime, and the game time then (client only). */
+    private static long aboardShip = ShipRef.NO_ID, aboardTick;
+
     private PlayerLandingBounce() {
     }
 
-    /** The slime face a body stands on: its world normal (out of the block) and the surface's own motion there (blocks per tick). */
-    public record Surface(Vec3 normal, Vec3 motion) {}
+    /**
+     * The slime face a body stands on: its world normal (out of the block), the surface's own motion there (blocks per
+     * tick) and its ship ({@code ShipRef.NO_ID} in the world).
+     */
+    public record Surface(Vec3 normal, Vec3 motion, long ship) {}
 
     /** Whether players' slime landings are their own client's (both sides read the same server setting). */
     public static boolean onClient() {
@@ -89,7 +98,7 @@ public final class PlayerLandingBounce {
             BlockPos cell = BlockPos.containing(p);
             if (level.getBlockState(cell).getBlock() instanceof SlimeBlock) {
                 Direction face = Direction.getNearest(up.x, up.y, up.z);
-                return new Surface(Vec3.atLowerCornerOf(face.getNormal()), Vec3.ZERO);
+                return new Surface(Vec3.atLowerCornerOf(face.getNormal()), Vec3.ZERO, ShipRef.NO_ID);
             }
             for (ShipRef ship : ships) {
                 // within the ship's first block under the feet, whatever its size
@@ -139,7 +148,37 @@ public final class PlayerLandingBounce {
             }
         }
         Vec3 at = ship.velocityAt(feet);
-        return new Surface(normal, at == null ? Vec3.ZERO : at.scale(0.05));
+        return new Surface(normal, at == null ? Vec3.ZERO : at.scale(0.05), ship.id());
+    }
+
+    /**
+     * What of the deck's motion the local player's velocity holds: all of it as the player comes down from elsewhere, none
+     * once the ship carries the player (Valkyrien Skies moves it along, its velocity is its own over the deck). A rider
+     * standing on slime lands a little every tick: with the deck's motion taken off as well, each of those bounces went
+     * against the ship's way, {@link SlimeFlight} carried it on, and the rider slid off the deck, a tenth of the ship's
+     * speed. Over a slow connection a client's ships stand still for a tick now and then, so a rider stays one for
+     * {@value #ABOARD_TICKS} ticks.
+     */
+    private static Vec3 motionAgainst(Entity entity, Surface surface) {
+        if (surface.ship() == ShipRef.NO_ID) return Vec3.ZERO;
+        long now = entity.level().getGameTime();
+        Vec3 carry = ShipEntities.isCarried(entity) ? ShipEntities.carryPerTick(entity) : null;
+        if (carry != null && ShipEntities.changedShipLastTick(entity)) {
+            // from one deck onto the slime of another ship: the first one carried it up to here, and VS makes up for the
+            // difference between the two at the end of the tick
+            return surface.motion().subtract(carry);
+        }
+        if (carry != null && carry.lengthSqr() > 1.0E-8) {
+            aboardShip = surface.ship();
+            aboardTick = now;
+        }
+        boolean aboard = surface.ship() == aboardShip && now >= aboardTick && now - aboardTick <= ABOARD_TICKS;
+        return aboard ? Vec3.ZERO : surface.motion();
+    }
+
+    /** The ship let go of the local player: its velocity holds the ship's motion from here on, also over a lower deck of it. */
+    public static void letGo(long ship) {
+        if (ship == aboardShip) aboardShip = ShipRef.NO_ID;
     }
 
     /**
@@ -151,11 +190,12 @@ public final class PlayerLandingBounce {
         if (entity.isSuppressingBounce()) return false; // sneaking: a plain landing, as in vanilla
         GravityFrame frame = FullStopCapability.currentFrame(entity);
         Vec3 world = Gravity.getWorldVelocity(entity, frame);
-        Vec3 relative = world.subtract(surface.motion());
+        Vec3 motion = motionAgainst(entity, surface);
+        Vec3 relative = world.subtract(motion);
         // blocks per tick in, m/s through the shared bounce law, blocks per tick out
         Vec3 out = BounceMath.bounceVelocity(relative.scale(20.0), surface.normal(), Collision.CollisionType.SLIME);
         if (out == null) return false;
-        Gravity.setWorldVelocity(entity, surface.motion().add(out.scale(0.05)), frame);
+        Gravity.setWorldVelocity(entity, motion.add(out.scale(0.05)), frame);
         // off a face that leans, part of the rebound is sideways: carried through the air (SlimeFlight)
         SlimeFlight.start(entity, out.scale(0.05));
         keepGlide(entity);
@@ -163,11 +203,10 @@ public final class PlayerLandingBounce {
     }
 
     /**
-     * A body gliding on an elytra keeps gliding through its bounce (the owner, 2026-10-12: bouncing off slime "while
-     * flying with elytra, it cancels my elytra flight"). Vanilla ends a glide on any tick the body is on the ground
-     * ({@code LivingEntity.updateFallFlying} on the server, from the on-ground this client sends with its position), and
-     * the move that met the slime set it; but the bounce sends the body straight off the face, so it isn't on the ground
-     * ({@code slimeBounceKeepsGlide}).
+     * A body gliding on an elytra keeps gliding through its bounce. Vanilla ends a glide on any tick the body is on the
+     * ground ({@code LivingEntity.updateFallFlying} on the server, from the on-ground this client sends with its position),
+     * and the move that met the slime set it; but the bounce sends the body straight off the face, so it isn't on the
+     * ground ({@code slimeBounceKeepsGlide}).
      */
     public static void keepGlide(Entity entity) {
         if (entity instanceof net.minecraft.world.entity.LivingEntity living && living.isFallFlying() && keepsGlides()) {

@@ -26,8 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * the block row across the move), a nudge sideways or down (0.4 blocks for a cow against a wall,
  * measured) is smaller than stopping, so the entity is nudged and goes on at full speed: a player
  * flying at 22 m/s from flush against a hull, a mob thrown at 40 m/s from anywhere, went straight
- * through a one-block wall. Measured in the game tests by calling VS's resolver directly, and with
- * FullStop entirely out of the way (a NoAI cow moved by {@code Entity.move}).
+ * through a one-block wall. That is VS's resolver alone, with nothing of Full Stop's involved.
  *
  * <p><b>The fix.</b> A move that long near a ship is handed to that same chain (VS's resolver,
  * then the world's own collision) in steps of at most {@link #STEP} blocks, the entity's box
@@ -56,10 +55,7 @@ public final class ShipHullSweep {
      * The longest move (blocks in one call, 100 = 2000 m/s at 20 ticks a second, Full Stop's {@code MAX_PLAUSIBLE_MPS}) that
      * is collided at all. Anything longer is no motion an entity can have: it is not swept, no collision box is built for
      * it (vanilla's {@code collide} alone walks every block cell of the box the move spans, and a box from the world to a
-     * ship's shipyard, 28 million blocks off, never ends), and it doesn't move the entity. 2026-10-30: the owner's client
-     * froze for good on joining a save where the player sat on a ship's seat in the Great Unknown ("I restarted the game
-     * and attempted to boot into that world again but the game instantly froze"): the render thread was in this class's
-     * {@code resolve}, in {@code BlockCollisions}, asking the client chunk cache for chunk after chunk.
+     * ship's shipyard, 28 million blocks off, never ends, freezing the game), and it doesn't move the entity.
      */
     public static final double MAX_MOVE = 100.0;
     private static final java.util.concurrent.atomic.AtomicLong REFUSED = new java.util.concurrent.atomic.AtomicLong();
@@ -184,7 +180,7 @@ public final class ShipHullSweep {
         return Vec3.ZERO;
     }
 
-    /** Implausible moves refused so far (the harness reads it). */
+    /** Implausible moves refused so far (for tests). */
     public static long refusedMoves() {
         return REFUSED.get();
     }

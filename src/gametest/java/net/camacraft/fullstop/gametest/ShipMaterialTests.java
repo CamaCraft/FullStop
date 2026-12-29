@@ -32,8 +32,7 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
 
 /**
  * The rules that decide what a crashing ship breaks, checked against Valkyrien Skies' REAL block
- * masses (read through Camafy, as the game does) - no ship needed. What the user asked for,
- * as assertions: a wooden hull breaks on stone and the stone holds; wood never breaks stone,
+ * masses (read through Camafy, as the game does), no ship needed. As assertions: a wooden hull breaks on stone and the stone holds; wood never breaks stone,
  * cobblestone or deepslate; stone crushes grass; obsidian never breaks obsidian but crushes
  * grass; any hull clears leaves. Plus the calibration the defaults were tuned to, and the impact
  * sound mapping.

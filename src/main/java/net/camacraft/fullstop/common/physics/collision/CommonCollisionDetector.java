@@ -418,14 +418,12 @@ public class CommonCollisionDetector {
      * Whether a body's rays look through the water it is in: a body already in water and still
      * plunging down through it (faster than the water-entry gate, -0.35 blocks a tick along its
      * frame's down). From inside a pool every fluid-picking ray stops at the water it starts in (an
-     * "inside" hit), so the bottom was never seen: a fall into a puddle met water, never the stone
-     * under it, and dealt no damage however fast the body still was when it got there (the owner's
-     * report of 2026-10-01; Full Stop looked through water for any body in it until the 2.0 refactor
-     * of 2026-07-05 made every ray SOURCE_ONLY). Only a plunge does: a swimmer, a boat or a ship's
-     * crew in the water keeps the old rays, so nothing changes for them. The surface hit (water
-     * entry, belly flops, skipping) is the ray of a body NOT yet in water, unchanged; the water's
-     * braking over the depth actually crossed is vanilla's drag, so a one-block puddle barely slows
-     * a fall and deep water stops it before the bottom.
+     * "inside" hit), so the bottom would never be seen: a fall into a puddle would meet water, never
+     * the stone under it, and deal no damage however fast the body still was when it got there.
+     * Only a plunge does: a swimmer, a boat or a ship's crew in the water keeps the ordinary rays.
+     * The surface hit (water entry, belly flops, skipping) is the ray of a body not yet in water;
+     * the water's braking over the depth actually crossed is vanilla's drag, so a one-block puddle
+     * barely slows a fall and deep water stops it before the bottom.
      */
     public static boolean looksThroughWater(Entity entity, GravityFrame frame, Vec3 velocity) {
         return entity.isInWater() && frame.vertical(velocity) < -0.35;

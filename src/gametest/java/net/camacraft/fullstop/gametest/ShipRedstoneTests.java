@@ -168,8 +168,8 @@ public final class ShipRedstoneTests {
     }
 
     /**
-     * Two gold (light weighted) plates, a 2x1x2 plank raft dropped onto one and a 3x3x3 obsidian
-     * ship (135 t) onto the other: the obsidian (135 t) gives the full 15, the planks (2 t: VS's plank
+     * Two gold (light weighted) plates, a 3x1x3 plank raft dropped a block onto the middle of one and a 3x3x3 obsidian
+     * ship (135 t) onto the other: the obsidian (135 t) gives the full 15, the planks (4.5 t: VS's plank
      * weighs 500 kg) less, one level per tonne, and more than nothing.
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
@@ -180,7 +180,7 @@ public final class ShipRedstoneTests {
         BlockPos heavyPlate = o.offset(8, 1, 0);
         level.setBlock(lightPlate, Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState(), Block.UPDATE_ALL);
         level.setBlock(heavyPlate, Blocks.LIGHT_WEIGHTED_PRESSURE_PLATE.defaultBlockState(), Block.UPDATE_ALL);
-        Rig light = Rig.build(helper, fillSet(level, o.offset(-8, 5, 0), o.offset(-7, 5, 1), Blocks.OAK_PLANKS.defaultBlockState()),
+        Rig light = Rig.build(helper, fillSet(level, o.offset(-9, 2, -1), o.offset(-7, 2, 1), Blocks.OAK_PLANKS.defaultBlockState()),
                 Blocks.OAK_PLANKS, true);
         if (light == null) return;
         Rig heavy = Rig.build(helper, fillSet(level, o.offset(7, 5, -1), o.offset(9, 7, 1), Blocks.OBSIDIAN.defaultBlockState()),
@@ -197,13 +197,15 @@ public final class ShipRedstoneTests {
                     heavy.release();
                 })
                 .thenWaitUntil(light::demandSimulated)
+                // both pressed for a second of real time without a break: a ship bounces before it rests
                 .thenWaitUntil(() -> {
                     int a = level.getBlockState(lightPlate).getValue(WeightedPressurePlateBlock.POWER);
                     int b = level.getBlockState(heavyPlate).getValue(WeightedPressurePlateBlock.POWER);
-                    if (a > 0 && b > 0 && since[0] < 0) since[0] = level.getGameTime();
+                    long now = System.currentTimeMillis();
+                    if (a <= 0 || b <= 0 || since[0] < 0) since[0] = now;
                     helper.assertTrue(a > 0 && b > 0, "waiting for both plates to be pressed (light " + a + ", heavy " + b + ")");
+                    helper.assertTrue(now - since[0] >= 1000, "resting");
                 })
-                .thenWaitUntil(() -> helper.assertTrue(level.getGameTime() - since[0] >= 30, "resting"))
                 .thenExecute(() -> {
                     int a = level.getBlockState(lightPlate).getValue(WeightedPressurePlateBlock.POWER);
                     int b = level.getBlockState(heavyPlate).getValue(WeightedPressurePlateBlock.POWER);

@@ -14,11 +14,9 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.Locale;
 
 /**
- * 2026-10-30, the owner's client froze for good on joining a save with the player on a ship's seat in VS Genesis's Great
- * Unknown ("I restarted the game and attempted to boot into that world again but the game instantly froze"): the render
- * thread was in {@code ShipHullSweep.resolve}, colliding a box that never ended. A move longer than
- * {@link ShipHullSweep#MAX_MOVE} blocks in one call is no motion at all: it is refused at once, the body stays where it
- * is and loses its velocity, and a sane move still goes through.
+ * A move longer than {@link ShipHullSweep#MAX_MOVE} blocks in one call is no motion at all: it is refused at once, the
+ * body stays where it is and loses its velocity, and a sane move still goes through. Without the limit, colliding such a
+ * box in {@code ShipHullSweep.resolve} never ends and freezes the game.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)
@@ -57,9 +55,9 @@ public final class ImplausibleMoveTests {
     }
 
     /**
-     * The owner's save: a Create seat in a ship's shipyard that had never ticked on the client handed its rider
-     * "pos - xOld" = its whole position as dismount momentum (xOld still 0), 31 million blocks a tick. A vehicle that has
-     * never ticked, or whose observed motion no body can have, hands on none; a sane one still does.
+     * A vehicle that has never ticked on the client (a Create seat in a ship's shipyard, xOld still 0) would hand its rider
+     * "pos - xOld", its whole position, as dismount momentum: millions of blocks a tick. Such a vehicle, or one whose
+     * observed motion no body can have, hands on none; a sane one still does.
      */
     @GameTest(template = FLAT, timeoutTicks = 20)
     public static void aVehicleThatNeverTickedHandsOnNoMotion(GameTestHelper helper) {

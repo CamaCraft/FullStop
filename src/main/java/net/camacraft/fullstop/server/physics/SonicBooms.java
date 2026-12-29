@@ -68,12 +68,11 @@ public final class SonicBooms {
     /** Over the barrier this many ticks running before a stretch begins: a one-tick spike booms nothing. */
     private static final int SUSTAIN_TICKS = 2;
     /**
-     * A driven source ({@link Key#driven}: a ship, a Create contraption) must be over the barrier this many ticks AND
+     * A driven source ({@link Key#driven}: a ship, a Create contraption) must be over the barrier this many ticks and
      * {@link #DRIVEN_SUSTAIN_NANOS} of real time before its stretch begins. What drives it can fall behind for a moment
-     * and catch up faster than it really turns (the owner, 2026-10-12: a rotor on a phys bearing "will lag slightly and
-     * when it catches up, it counts as a large increase in speed which can sometimes trigger a false sonic boom"); a
-     * real one stays past the barrier. The waves of the wait are kept, so a real boom still comes from where and when
-     * the barrier was crossed.
+     * and catch up faster than it really turns (a rotor on a phys bearing lags slightly), which would set off a false
+     * boom; a real one stays past the barrier. The waves of the wait are kept, so a real boom still comes from where and
+     * when the barrier was crossed.
      */
     static final int DRIVEN_SUSTAIN_TICKS = 10;
     static final long DRIVEN_SUSTAIN_NANOS = 400_000_000L;
@@ -88,9 +87,8 @@ public final class SonicBooms {
     private static final long CATCH_UP_SETTLE_NANOS = 500_000_000L;
     /**
      * A listener this far (blocks) from where the shock came from still hears it: the server's {@code sonicBoomRange}
-     * (768 by default; it was 192, the owner: "the sound should be heard from even further away but low passed the
-     * further away it is. It should still be loud from further away though"). The client plays it loud far off, deeper
-     * and low-passed with the distance it travelled ({@code client.sound.SonicBoomSounds}).
+     * (768 by default). The client plays it loud far off, deeper and low-passed with the distance it travelled
+     * ({@code client.sound.SonicBoomSounds}).
      */
     public static double hearingRange() {
         return net.camacraft.fullstop.FullStopConfig.SERVER_SPEC.isLoaded()

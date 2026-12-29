@@ -26,11 +26,10 @@ import static net.camacraft.fullstop.gametest.ShipCollisionTests.fillSet;
 import static net.camacraft.fullstop.gametest.ShipCollisionTests.report;
 
 /**
- * A ship in free fall carries none of its crew's weight ({@code crewWeighByApparentGravity}, 2026-10-30): a 3x3 plank
- * raft with a player seated over one corner is let go 60 blocks up and falls. Ship and rider fall together, so the seat
- * presses on nothing and the raft must not tip. With the switch off (the old rule: the rider's whole weight at the seat)
- * it tips toward the corner, which shows the rig sees the torque. Pack harness {@code spacespin_launch} measured it in
- * the owner's pack: 520 N m and 44 degrees in 11.5 s of falling from 1,440, against 11-15 N m without standing weight.
+ * A ship in free fall carries none of its crew's weight ({@code crewWeighByApparentGravity}): a 3x3 plank raft with a
+ * player seated over one corner is let go 60 blocks up and falls. Ship and rider fall together, so the seat presses on
+ * nothing and the raft must not tip. With the switch off (the rider's whole weight at the seat) it tips toward the
+ * corner, which shows the rig sees the torque.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)
@@ -143,14 +142,12 @@ public final class ShipFallWeightTests {
                     level.players().remove(rider);
                     raft.pin();
                     report("a raft falling with a seated rider", out);
-                    // The test world is low and VS's air is thick there: a falling raft flutters a little in it, with a rider
-                    // or without (in the owner's pack above VS's air the seat's weight alone tipped one 44 degrees, harness
-                    // spacespin_launch). So the weight Full Stop puts on the falling raft is what is judged.
-                    // Judged on average (this test server's ticks race ahead of VS's clock, so single frames are noisy). The
-                    // test world is low and VS's air is thick there: the raft falls at about 8 m/s^2, not VS's 10, and the
-                    // rider, held back by nothing, does press on its seat with the difference (about a sixth of its weight);
-                    // above VS's air it falls at 10 and the rider weighs nothing. So: the seat's weight follows the raft's
-                    // fall, and is a small part of the rider's.
+                    // The test world is low and VS's air is thick there: a falling raft flutters a little in it, with a rider or without.
+                    // So the weight Full Stop puts on the falling raft is what is judged.
+                    // Judged on average (this test server's ticks race ahead of VS's clock, so single frames are noisy). In that air the
+                    // raft falls at about 8 m/s^2, not VS's 10, and the rider, held back by nothing, does press on its seat with the
+                    // difference (about a sixth of its weight); above VS's air it falls at 10 and the rider weighs nothing. So: the seat's
+                    // weight follows the raft's fall, and is a small part of the rider's.
                     double pull = FullStopConfig.SERVER.gravity.get();
                     double expectedShare = Math.max(0.0, Math.min(3.0, (pull - average(sumAccel)) / pull));
                     if (apparent) {

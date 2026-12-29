@@ -30,8 +30,8 @@ import static net.camacraft.fullstop.FullStopConfig.SERVER;
 /**
  * Hulls that cross each other between two physics frames ({@code shipClashSweep}). A block of a
  * 256 RPM rotor's tip moves twenty blocks a tick; Valkyrien Skies resolves the two ships only
- * where they overlap at the end of the step, so two such rotors pass through each other with
- * nothing reported (the owner: a sound and some particles now and then, a few planks lost).
+ * where they overlap at the end of the step, so two such rotors would pass through each other with
+ * nothing reported.
  *
  * <p>Each tick, for every pair of loaded ships whose swept bounds meet and whose hulls close
  * faster than {@code breakMinSpeed}, every block of the smaller ship that can reach the other is

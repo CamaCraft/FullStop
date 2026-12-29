@@ -42,10 +42,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Create contraptions meeting each other ({@code contraptionsMeet}; the owner: "if I have two create contraptions spinning
- * next to each other and they collide, they don't actually collide with one another and break each other"), with the
- * real Create 6.0.8. Bearing A (a creative motor under a mechanical bearing facing up) turns an iron arm four blocks out
- * along +X; what it meets stands where its tip's circle passes, 3 blocks out along X and 3 along Z (4.2 from its axis):
+ * Create contraptions meeting each other ({@code contraptionsMeet}), with the real Create 6.0.8. Bearing A (a creative
+ * motor under a mechanical bearing facing up) turns an iron arm four blocks out along +X; what it meets stands where its
+ * tip's circle passes, 3 blocks out along X and 3 along Z (4.2 from its axis):
  * <ul>
  *   <li>the wool tip of a second arm on bearing B (its axis 7 blocks along Z, its arm pointing back at A), turning at 1
  *   RPM while A turns at 64: the wool is knocked off B, A turns on;</li>
@@ -208,10 +207,9 @@ public final class ContraptionMeetTests {
     }
 
     /**
-     * A hit that got through never stops the network by itself (the owner: "the entire contraption would visually freeze its
-     * motion for a second after the block on the contraption is broken"): a wool-tipped arm at 64 RPM into stone, every hit
-     * made a million times heavier on the network (contraptionStressPerImpact 1e6: far past even a creative motor), loses
-     * its tip and turns on, its network never overstressed, its stressometer at the most the network can carry.
+     * A hit that got through never stops the network by itself: a wool-tipped arm at 64 RPM into stone, every hit made a
+     * million times heavier on the network (contraptionStressPerImpact 1e6: far past even a creative motor), loses its tip
+     * and turns on, its network never overstressed, its stressometer at the most the network can carry.
      */
     @GameTest(template = FLAT, batch = BATCH + "_hitload", timeoutTicks = 400)
     public static void aKnockOffNeverStopsTheNetworkByItself(GameTestHelper helper) {

@@ -17,9 +17,9 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.Locale;
 
 /**
- * The owner's reports of 2026-10-04 on bodies: speed blows a fire out (a burning pig carried through the air loses its
- * fire time faster, one at rest only vanilla's tick each tick, one in fire not at all: {@code WindOnFire}), and Full
- * Stop's cracks go with their block (a cracked block broken and set back in the same place is whole: {@code
+ * Fire and cracks: speed blows a fire out (a burning pig carried through the air loses its fire time faster, one at
+ * rest only vanilla's tick each tick, one in fire not at all: {@code WindOnFire}), and Full Stop's cracks go with their
+ * block (a cracked block broken and set back in the same place is whole: {@code
  * KineticBlockInteractions.onBlockChanged}). Opt-in with the rest: {@code gradlew runGameTestServer -PshipTests
  * -PtestOnly=BodyFireCrackTests}.
  */

@@ -143,7 +143,7 @@ public final class ContraptionImpacts {
     /** The pivot every contraption turns about, in its local frame (the anchor block's centre). */
     private static final Vec3 CENTER = new Vec3(0.5, 0.5, 0.5);
 
-    /** The last strike each body got from a contraption, for the debug log, the game tests and the harness. */
+    /** The last strike each body got from a contraption, for the debug log and tests. */
     private static final Map<Entity, Struck> LAST_STRUCK = Collections.synchronizedMap(new WeakHashMap<>());
     /** The last strike each body got that was a hit (not a push on within a hit's cooldown). */
     private static final Map<Entity, Struck> LAST_HIT = Collections.synchronizedMap(new WeakHashMap<>());
@@ -611,7 +611,7 @@ public final class ContraptionImpacts {
         return c.applyRotation(local.subtract(CENTER), (float) f).add(CENTER).add(anchor(c, f));
     }
 
-    /** {@link #toGlobal} for the client's shock cones (fsentity, 2026-10-10): a local point where it is drawn at {@code f}. */
+    /** {@link #toGlobal} for the client's shock cones: a local point where it is drawn at {@code f}. */
     public static Vec3 worldPoint(AbstractContraptionEntity c, Vec3 local, double f) {
         return toGlobal(c, local, f);
     }

@@ -13,13 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The sonic boom bookkeeping ({@link SonicBooms}) fed by hand: how many supersonic stretches (each
- * one boom per listener) a source begins as its speed plays about the barrier. Runs with the ship
- * tests ({@code gradlew runGameTestServer -PshipTests}) but needs no ship.
+ * The sonic boom bookkeeping ({@link SonicBooms}) fed by hand: how many supersonic stretches (each one boom per
+ * listener) a source begins as its speed plays about the barrier. Runs with the ship tests
+ * ({@code gradlew runGameTestServer -PshipTests}) but needs no ship.
  *
- * <p>The owner's 256 RPM rotor boomed once, then on and off at random: a stretch ended after four
- * ticks under 95% of the barrier, so the tips' speed jitter, a moment's slowing and FullStop's
- * grace after a hard crash each began a new one. Now a stretch ends only after a second under 90%.
+ * <p>A stretch ends only after a second under 90% of the barrier. A shorter limit lets a fast rotor's speed jitter, a
+ * moment's slowing and FullStop's grace after a hard crash each begin a new one, with a boom each.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)
@@ -79,10 +78,10 @@ public final class SonicBoomTests {
     }
 
     /**
-     * The owner's false boom (2026-10-12): a rotor on a phys bearing lagged and, catching up, read past the
-     * barrier for a few ticks. A driven source (a ship) over the barrier for 6 ticks begins no stretch; a
-     * flung body (not driven) does after 2; the ship held over it for 14 ticks and 0.7 s does (the game-test
-     * server runs its ticks back to back, so the run is held until the real time has passed too).
+     * A lagging rotor on a phys bearing can read past the barrier for a few ticks while catching up. A driven source (a
+     * ship) over the barrier for 6 ticks begins no stretch; a flung body (not driven) does after 2; the ship held over it
+     * for 14 ticks and 0.7 s does (the game-test server runs its ticks back to back, so the run is held until the real
+     * time has passed too).
      */
     @GameTest(template = FLAT, timeoutTicks = 3000, batch = BATCH)
     public static void aDrivenSourcePastTheBarrierForAMomentBoomsNothing(GameTestHelper helper) {

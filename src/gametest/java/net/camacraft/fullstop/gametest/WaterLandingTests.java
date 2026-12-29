@@ -20,17 +20,14 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * Landing in water that is too shallow to stop a fall: the body still hits the bottom, and the
- * bottom hurts like any ground for the speed the water left it. The owner's report of
- * 2026-10-01: a fall into a shallow pool dealt nothing. Cause: since the 2.0 refactor every
- * collision ray picked fluids, and a ray from a body already in water stops at the water it
- * starts in, so the bottom was never seen and the hit was billed as a feet-first dive (5% of
- * the damage). Rays from a body in water look through it again ({@code CommonCollisionDetector}).
+ * Landing in water that is too shallow to stop a fall: the body still hits the bottom, and the bottom hurts like any
+ * ground for the speed the water left it. Collision rays from a body in water must look through the water it starts in
+ * ({@code CommonCollisionDetector}); otherwise the bottom is never seen and the hit is billed as a feet-first dive (5%
+ * of the damage).
  *
- * <p>Pigs with 1000 health are dropped from 30 blocks above the surface of a stone-floored basin
- * of water 1, 2 and 8 deep, and onto the bare stone floor for comparison; the health each loses
- * is the damage of the whole landing (surface and bottom). Opt-in with the rest of FullStop's game
- * tests: {@code gradlew runGameTestServer -PshipTests}.
+ * <p>Pigs with 1000 health are dropped from 30 blocks above the surface of a stone-floored basin of water 1, 2 and 8
+ * deep, and onto the bare stone floor for comparison; the health each loses is the damage of the whole landing
+ * (surface and bottom). Opt-in with the rest of FullStop's game tests: {@code gradlew runGameTestServer -PshipTests}.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)

@@ -25,8 +25,7 @@ import java.util.Locale;
 /**
  * Impact craters ({@code impactCraters}, {@link KineticBlockInteractions}): a body wider than a block
  * that crashes into the ground breaks the blocks under its whole footprint, not only the handful its
- * collision rays hit. Measured before (the owner's report of 2026-09-30): a giant dropped onto the
- * ground broke five scattered dirt blocks, one per ray, and stood on the rest.
+ * collision rays hit (one per ray would leave a giant standing on the rest).
  *
  * <p>The bodies fall under gravity onto a pad of dirt five layers deep (the flat world's own ground
  * is only three blocks over bedrock). Opt-in with the rest of FullStop's game tests:

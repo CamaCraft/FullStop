@@ -34,8 +34,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * TNT and Create contraptions ({@code tntImpacts}; the owner, 2026-10-04: "TNT ... should explode on impact with the
- * terrain or another ship or create contraption"): the bearing arm of {@link ContraptionTerrainTests} at 64 RPM (its
+ * TNT and Create contraptions ({@code tntImpacts}): the bearing arm of {@link ContraptionTerrainTests} at 64 RPM (its
  * tip at about 27 m/s) into TNT standing in its sweep, and the same arm with TNT for a tip into stone. Either way the
  * TNT goes off at once, where it was hit, and nothing drops. Opt-in: {@code gradlew runGameTestServer -Pcreate}.
  */

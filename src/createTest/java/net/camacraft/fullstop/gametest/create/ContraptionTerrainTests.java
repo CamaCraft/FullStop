@@ -166,9 +166,8 @@ public final class ContraptionTerrainTests {
     }
 
     /**
-     * A slow arm presses instead of passing through (the owner: "if a create contraption is moving slow enough (tested with 1
-     * rpm) it can still phase through blocks instead of becoming overstressed"): an iron arm at 1 RPM (its tip 0.4 m/s, far
-     * under contraptionTerrainMinSpeed) comes round to stone (on both sides of its circle, whichever way it turns): the stone
+     * A slow arm presses instead of passing through: an iron arm at 1 RPM (its tip 0.4 m/s, far under
+     * contraptionTerrainMinSpeed) comes round to stone (on both sides of its circle, whichever way it turns): the stone
      * stands, the arm stops with its tip's face against it (not into it), its network overstressed while the motor drives it,
      * and lets go when the motor stops.
      */

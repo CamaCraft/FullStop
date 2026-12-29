@@ -13,7 +13,7 @@ import java.util.Set;
 /**
  * Runs only some of the tests: {@code gradlew runGameTestServer -PshipTests -PtestOnly=ShipPistonTests,ShipJoinedTests}
  * (test classes' simple names, or single test methods' names, any case) registers nothing else, so a few tests take a
- * minute instead of the whole suite's seven. Dev runs with {@code -PshipTests} only (its mixin config is added just
+ * minute or two instead of the whole suite's fifteen. Dev runs with {@code -PshipTests} only (its mixin config is added just
  * then); without the property everything registers as before. Forge registers its {@code @GameTestHolder} tests
  * through the {@code (Method, Set)} overload, so both are filtered (only the other one was, and nothing was filtered).
  */

@@ -29,8 +29,8 @@ import java.util.Locale;
 /**
  * A soft block strikes softly ({@code softStrikeDamage}): a bearing arm of wool and one of iron, side by side at the
  * same speed, sweep into the same kind of body (an iron golem, a pig; 1000 health so the first hit can be read). The
- * wool arm still shoves the body (it is carried along at the arm's speed) but deals a tenth of the damage, where the
- * owner saw a fast wool arm kill an iron golem. Opt-in: {@code gradlew runGameTestServer -Pcreate}.
+ * wool arm still shoves the body (it is carried along at the arm's speed) but deals a tenth of the damage. Opt-in:
+ * {@code gradlew runGameTestServer -Pcreate}.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)

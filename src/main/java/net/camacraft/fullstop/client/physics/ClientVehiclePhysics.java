@@ -56,6 +56,8 @@ public final class ClientVehiclePhysics {
 
     private static Vec3 riderSeed = null;
     private static int riderSeedTicks = 0;
+    /** The ship whose deck the vehicle stood on; null on the ground. */
+    private static net.camacraft.camafy.compat.vs.ShipRef riderDeck = null;
 
     /** Called from the client-side mount event for the LOCAL player only. */
     public static void onLocalMountChange(boolean mounting, Entity vehicle, Vec3 observedMotion) {
@@ -71,6 +73,7 @@ public final class ClientVehiclePhysics {
             if (observedMotion.lengthSqr() > 1.0e-4) {
                 riderSeed = observedMotion;
                 riderSeedTicks = 3;
+                riderDeck = net.camacraft.fullstop.common.compat.ShipCompat.carryingShip(vehicle);
             }
         }
     }
@@ -94,7 +97,10 @@ public final class ClientVehiclePhysics {
         }
 
         if (riderSeed != null) {
-            if (!player.isPassenger() && !PhysicsClaims.handsOff(player, PhysicsAspect.MOTION)) {
+            // a deck that has let go of the rider since has handed over its own motion, which the seed would wipe out
+            boolean offTheDeck = riderDeck != null
+                    && !net.camacraft.fullstop.common.compat.ShipCompat.carriedBy(player, riderDeck);
+            if (!offTheDeck && !player.isPassenger() && !PhysicsClaims.handsOff(player, PhysicsAspect.MOTION)) {
                 Gravity.setWorldVelocity(player, riderSeed, FullStopCapability.currentFrame(player));
             }
             if (--riderSeedTicks <= 0) {

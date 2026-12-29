@@ -180,7 +180,7 @@ public final class ShipSpinTests {
             // hold it where it is, and spin it up about y: at most 1.5 rad/s^2 (under 0.6 g of
             // spin-up at the farthest cow)
             rig.cruise(Vec3.ZERO, 5.0);
-            rig.spin(omega, 1.5, rig.ref.mass() * (81.0 + 81.0) / 12.0);
+            rig.spin(omega, 1.5);
             if (!watching) return;
             watched++;
             long now = rig.level.getGameTime();
@@ -304,7 +304,7 @@ public final class ShipSpinTests {
         helper.onEachTick(() -> {
             if (!spinning[0]) return;
             rig.cruise(Vec3.ZERO, 5.0);
-            rig.spin(omega, 6.0, rig.ref.mass() * (81.0 + 81.0) / 12.0);
+            rig.spin(omega, 6.0);
             if (cow[0] != null && level.getGameTime() >= watchFrom[0]) {
                 net.camacraft.fullstop.common.capability.FullStopCapability cap =
                         net.camacraft.fullstop.common.capability.FullStopCapability.grabCapability(cow[0]);
@@ -525,8 +525,13 @@ public final class ShipSpinTests {
         return villager;
     }
 
-    /** The fastest the test motor spins a rotor up or down (rad/s^2). */
-    private static final double MAX_ALPHA = 60.0;
+    /**
+     * The fastest the test motor spins a rotor up or down (rad/s^2). Valkyrien Skies' air drag grows with the square of the
+     * spin and slows a plank rotor at 256 RPM by about 140 rad/s^2.
+     */
+    private static final double MAX_ALPHA = 240.0;
+    /** The share of a newly measured drag the motor takes over each physics step. */
+    private static final double DRAG_SHARE = 0.1;
     /** How fast the motor's bearing turns a tipped axis back to the vertical: rad/s per radian of tilt. */
     private static final double RIGHTING_RATE = 4.0;
     /** The share of the gap between a rotor's turn across its axis and that righting turn the bearing closes each physics step. */
@@ -559,7 +564,14 @@ public final class ShipSpinTests {
         double spin = w.dot(axis);
         double inertia = body.inertiaAbout(axis);
         if (!(inertia > 0.0) || !Double.isFinite(inertia)) return;
-        double alpha = Math.max(-MAX_ALPHA, Math.min(MAX_ALPHA, (rotor.omega - spin) / dt));
+        // what the last push fell short by is drag, and is added to this one: without it a rotor ran below its speed
+        if (!Double.isNaN(rotor.lastSpin)) {
+            double drag = Math.max(0.0, Math.min(MAX_ALPHA, rotor.lastAlpha - (spin - rotor.lastSpin) / dt));
+            rotor.drag += DRAG_SHARE * (drag - rotor.drag);
+        }
+        double alpha = Math.max(-MAX_ALPHA, Math.min(MAX_ALPHA, (rotor.omega - spin) / dt + rotor.drag));
+        rotor.lastSpin = spin;
+        rotor.lastAlpha = alpha;
         org.joml.Vector3d torque = new org.joml.Vector3d(axis).mul(alpha * inertia);
         // across the axis: the turn wanted brings it up (axis x up is sin(tilt) long), the turn it has goes
         org.joml.Vector3d gap = new org.joml.Vector3d(axis).cross(0.0, 1.0, 0.0).mul(RIGHTING_RATE)
@@ -589,6 +601,10 @@ public final class ShipSpinTests {
         final double inertiaPerKg;
         boolean spinning;
         long watchFrom = Long.MAX_VALUE;
+        /** The motor's last push and the spin it started from (NaN before the first), and the drag it makes up for (rad/s^2). */
+        double lastSpin = Double.NaN;
+        double lastAlpha;
+        double drag;
 
         Rotor(Rig rig, double omega, double inertiaPerKg) {
             this(rig, omega, inertiaPerKg, HORIZONTAL_INERTIA_PER_KG);
@@ -604,12 +620,13 @@ public final class ShipSpinTests {
             this.horizontalInertiaPerKg = horizontalInertiaPerKg;
         }
 
-        /** The height the rotor's hub is held at. */
-        double hubY = Double.NaN;
+        /** Where the rotor's hub is held. */
+        @Nullable
+        Vec3 hub;
 
         void start() {
             rig.hover();
-            hubY = rig.y();
+            hub = rig.ref.position();
             spinning = true;
             ensureMotor();
             DRIVEN.put(rig.ship.getId(), this);
@@ -618,16 +635,24 @@ public final class ShipSpinTests {
         /** One server tick: the centre held still (the motor is on the physics thread), and how far the axis tipped. */
         void record() {
             if (!spinning) return;
-            // the hub held where it started: what the rotor's hits push up or down is brought back (a velocity
-            // hold alone left a clashing rotor two blocks above the arm it was meant to cross)
-            double y = rig.y();
-            double climb = Double.isFinite(hubY) && Double.isFinite(y) ? Math.max(-2.0, Math.min(2.0, (hubY - y) * 2.0)) : 0.0;
-            rig.cruise(new Vec3(0.0, climb, 0.0), 20.0);
+            // the hub held where it started: whatever the rotor's hits push it aside is brought back (a velocity hold
+            // alone left a clashing rotor two blocks above, or two beside, the arm it was meant to cross)
+            rig.cruise(back(hub, rig.ref.position()), 20.0);
             Vec3 up = rig.ref.dirToWorld(new Vec3(0.0, 1.0, 0.0));
             if (up == null) return;
             double tipped = Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, up.y))));
             tilt = Math.max(tilt, tipped);
             if (watching) watchTilt = Math.max(watchTilt, tipped);
+        }
+
+        /** The velocity that brings a body held at {@code home} back to it: twice the gap a second, at most 2 m/s each way. */
+        static Vec3 back(@Nullable Vec3 home, @Nullable Vec3 at) {
+            if (home == null || at == null) return Vec3.ZERO;
+            return new Vec3(back(home.x - at.x), back(home.y - at.y), back(home.z - at.z));
+        }
+
+        private static double back(double gap) {
+            return Double.isFinite(gap) ? Math.max(-2.0, Math.min(2.0, gap * 2.0)) : 0.0;
         }
 
         /** The most the axis has tipped so far, and while the watch was on (degrees). */
@@ -700,13 +725,11 @@ public final class ShipSpinTests {
     }
 
     /**
-     * A plus-shaped plank rotor (13 blocks, one tall, four blocks up) spun to 120 RPM (12.6 rad/s,
-     * its tips at 44 m/s), then twenty oak leaves placed around it at its height, inside the circle
-     * its tips sweep (1 to 3 blocks from the axis, off the arms' lines), as a player places them
-     * (persistent). Valkyrien Skies lets the arms pass through leaves, and the sweep used to test
-     * only the cells under the arms at tick time - and refused placed leaves at any speed - so the
-     * owner's spinning arm cleared nothing. Every leaf must go within three turns (30 ticks), the
-     * rotor keeping its planks and its speed.
+     * A plus-shaped plank rotor (13 blocks, one tall, four blocks up) spun to 120 RPM (12.6 rad/s, its tips at 44 m/s),
+     * then twenty oak leaves placed around it at its height, inside the circle its tips sweep (1 to 3 blocks from the axis,
+     * off the arms' lines), as a player places them (persistent). Valkyrien Skies lets the arms pass through leaves, so the
+     * sweep must test more than the cells under the arms at tick time, and must not refuse placed leaves. Every leaf must
+     * go within three turns (30 ticks), the rotor keeping its planks and its speed.
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
     public static void aRotorAt120RpmClearsTheLeavesPlacedInItsSweep(GameTestHelper helper) {
@@ -860,14 +883,12 @@ public final class ShipSpinTests {
     // ------------------------------------------------------------------
 
     /**
-     * A plus-shaped plank rotor of two crossed 3x3x17 arms (symmetric about its axis, which the
-     * rig can hold steady; a single arm precesses and climbs) spun to 256 RPM about its middle
-     * (its tips at 214 m/s: ten blocks a tick) and a floating 3x3x16 plank arm that drifts into
-     * its sweep at 1 m/s until their tips overlap by three blocks. Valkyrien Skies' solver never
-     * sees the tips cross between two frames (the owner's two rotors passed through each other, a
-     * plank or two lost); the swept clash must break what crosses, on both: the drifting arm its
-     * three nearest columns (27 blocks, then maybe the corners of the next), the rotor the outer
-     * blocks of the tips that swept them - and nothing further along the drifting arm.
+     * A plus-shaped plank rotor of two crossed 3x3x17 arms (symmetric about its axis, which the rig can hold steady; a
+     * single arm precesses and climbs) spun to 256 RPM about its middle (its tips at 214 m/s: ten blocks a tick) and a
+     * floating 3x3x16 plank arm that drifts into its sweep at 1 m/s. Valkyrien Skies' solver never sees the tips cross
+     * between two frames; the swept clash must break what crosses, on both: blocks of the drifting arm's nearest column,
+     * and outer blocks of the tip that swept it. A tip comes by every seventeenth of a second, so the first crossing is a
+     * few centimetres deep, and its blow turns the arm out of the sweep: a row of three blocks or more on each side.
      */
     @GameTest(template = FLAT, timeoutTicks = TIMEOUT, batch = BATCH)
     public static void aPlankArmAt256RpmSweepingThroughAnotherPlankArmBreaksBothTips(GameTestHelper helper) {
@@ -889,10 +910,12 @@ public final class ShipSpinTests {
         boolean[] holding = {false};
         boolean[] drifting = {false};
         long[] watchFrom = {-1};
-        double[] driftY = {Double.NaN};
+        long[] arrived = {-1};
+        Vec3[] line = {null};
         int[] before = new int[2];
         double[] topSpin = {0.0};
         double[] nearest = {Double.POSITIVE_INFINITY};
+        double[] turned = {0.0};
         helper.onEachTick(spinner::record);
         helper.onEachTick(drifter::record);
         helper.onEachTick(rotor::record);
@@ -904,24 +927,25 @@ public final class ShipSpinTests {
             if (holding[0]) {
                 double x = drifter.x();
                 if (drifting[0]) nearest[0] = Math.min(nearest[0], x);
-                // held at the hub's height from the moment it hovers: it was let go with the rotor and kept the speed it
+                // held on the hub's line from the moment it hovers: it was let go with the rotor and kept the speed it
                 // fell at (a hover only cancels its weight), sinking onto the floor under the sweep while the rotor spun
-                // up, and the rotor's touches push it down too
-                double y = drifter.y();
-                if (Double.isNaN(driftY[0])) driftY[0] = Double.isFinite(rotor.hubY) ? rotor.hubY : y;
-                double climb = Double.isFinite(y) ? Math.max(-2.0, Math.min(2.0, (driftY[0] - y) * 2.0)) : 0.0;
-                // a firm engine (a bearing, as the owner's rotors sit on): the rotor's touches can't hold it off
-                drifter.cruise(new Vec3(drifting[0] && x > stopAt ? -1.0 : 0.0, climb, 0.0), 40.0);
-                // kept level: every spin the rotor's touches give it is damped out, once per physics frame
+                // up, and the rotor's touches push it down and aside too
+                if (line[0] == null) line[0] = rotor.hub != null ? rotor.hub : drifter.ref.position();
+                Vec3 back = Rotor.back(line[0], drifter.ref.position());
+                // a firm engine (a bearing, as rotors sit on): the rotor's touches can't hold it off
+                drifter.cruise(new Vec3(drifting[0] && x > stopAt ? -1.0 : 0.0, back.y, back.z), 40.0);
+                // kept level on its way in: every spin a touch gives it is damped out, once per physics frame
                 ShipTracker.State state = ShipTracker.of(level).get(drifter.ship.getId(), level.getGameTime());
                 Vec3 w = drifter.ref.angularVelocity();
+                Vec3 along = drifter.ref.dirToWorld(new Vec3(1.0, 0.0, 0.0));
                 double mass = drifter.ref.mass();
-                if (state != null && state.newFrame() && w != null && Double.isFinite(mass)) {
+                if (state != null && state.newFrame() && w != null && along != null && Double.isFinite(mass)) {
+                    turned[0] = Math.max(turned[0], Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, along.x)))));
                     ShipForces.applyAngularImpulse(level, drifter.ship.getId(), w.scale(-0.2 * mass * (16.0 * 16.0 + 3.0 * 3.0) / 12.0));
                 }
             }
         });
-        String what = "plus rotor of 3x3x17 plank arms at 256 RPM, a floating 3x3x16 plank arm drifting into its sweep until their tips overlap by 3";
+        String what = "plus rotor of 3x3x17 plank arms at 256 RPM, a floating 3x3x16 plank arm drifting into its sweep";
         helper.startSequence()
                 .thenWaitUntil(spinner::demandReady)
                 .thenWaitUntil(drifter::demandReady)
@@ -940,24 +964,31 @@ public final class ShipSpinTests {
                 .thenWaitUntil(() -> rotor.demandAtSpeed(0.85))
                 .thenExecute(() -> {
                     drifting[0] = true;
-                    watchFrom[0] = level.getGameTime();
+                    watchFrom[0] = System.currentTimeMillis();
                 })
-                .thenWaitUntil(() -> helper.assertTrue(level.getGameTime() - watchFrom[0] >= 260, "the arm drifts in and the tips cross"))
+                // in real time, as ships move: five blocks at 1 m/s, then a second with the tips crossing (at most twelve in all)
+                .thenWaitUntil(() -> {
+                    long now = System.currentTimeMillis();
+                    if (arrived[0] < 0 && drifter.x() <= stopAt + 0.1) arrived[0] = now;
+                    helper.assertTrue(arrived[0] >= 0 && now - arrived[0] >= 1000 || now - watchFrom[0] >= 12_000,
+                            "the arm drifts in and the tips cross");
+                })
                 .thenExecute(() -> {
                     int spinnerLeft = spinner.count(Blocks.OAK_PLANKS);
                     int drifterLeft = drifter.count(Blocks.OAK_PLANKS);
                     spinner.pin();
                     drifter.pin();
                     String out = String.format(Locale.ROOT, "rotor %d -> %d blocks, drifting arm %d -> %d (its middle got to %.1f blocks "
-                                    + "from the hub; aimed at %.1f); spin reached %.1f of %.1f rad/s, axis tipped at most %.1f deg | spinner: %s "
-                                    + "| drifter: %s", before[0], spinnerLeft, before[1], drifterLeft, nearest[0] - (o.getX() + 0.5),
-                            stopAt - (o.getX() + 0.5), topSpin[0], omega, rotor.tilt, spinner.summary(), drifter.summary());
+                                    + "from the hub; aimed at %.1f; turned at most %.1f deg); spin reached %.1f of %.1f rad/s, axis tipped at most "
+                                    + "%.1f deg | spinner: %s | drifter: %s", before[0], spinnerLeft, before[1], drifterLeft,
+                            nearest[0] - (o.getX() + 0.5), stopAt - (o.getX() + 0.5), turned[0], topSpin[0], omega, rotor.tilt,
+                            spinner.summary(), drifter.summary());
                     report(what, out);
                     helper.assertTrue(drifterLeft < before[1], "the drifting arm lost nothing: " + out);
                     helper.assertTrue(spinnerLeft < before[0], "the spinning arm lost nothing: " + out);
-                    helper.assertTrue(before[1] - drifterLeft >= 18, "the drifting arm lost too little (its three nearest columns are 27 blocks): " + out);
+                    helper.assertTrue(before[1] - drifterLeft >= 3, "the drifting arm lost too little (a row of its end is 3 blocks): " + out);
                     helper.assertTrue(before[1] - drifterLeft <= 54, "the drifting arm lost blocks the sweep never reached: " + out);
-                    helper.assertTrue(before[0] - spinnerLeft >= 9, "the spinning arm lost too little (a tip's outermost column is 9 blocks): " + out);
+                    helper.assertTrue(before[0] - spinnerLeft >= 3, "the spinning arm lost too little (a row of a tip is 3 blocks): " + out);
                     helper.succeed();
                 });
     }

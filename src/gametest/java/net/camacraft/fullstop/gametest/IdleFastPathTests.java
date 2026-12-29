@@ -26,11 +26,11 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * The cheaper per-body checks of 2026-10-23 (pack harness perf_pack: 400 mobs walking about) still do what the
- * checks they replaced did: a block state's cached {@code fullstop:phaseable} answer (PhaseableBlockMixin, read again
- * after tags reload) lets a fast body through leaves and not through stone, and the bed check that reads the sleeping
- * data only when the pose count moved (EntityPoseFlipsMixin) follows a body into and out of a bed, which then takes no
- * phantom hit from the bed's jumps. The mobs have their AI: Full Stop doesn't measure a mob without it.
+ * The cheaper per-body checks still do what the full checks do: a block state's cached {@code fullstop:phaseable}
+ * answer (PhaseableBlockMixin, read again after tags reload) lets a fast body through leaves and not through stone, and
+ * the bed check that reads the sleeping data only when the pose count moved (EntityPoseFlipsMixin) follows a body into
+ * and out of a bed, which then takes no phantom hit from the bed's jumps. The mobs have their AI: Full Stop doesn't
+ * measure a mob without it.
  */
 @GameTestHolder(FullStop.MODID)
 @PrefixGameTestTemplate(false)

@@ -173,7 +173,7 @@ public class FullStopCapability {
     // corrects often - lag, a ship deck - must not go unhurt).
     private boolean jumped = false;
     // Ticks left in which no move is judged after a position jump or teleport (jumpedLately): the move that follows
-    // one is the jump, whichever path reads it (2026-10-04: a player teleported beside a ship was struck at 463 m/s).
+    // one is the jump, whichever path reads it (judged, a player teleported beside a ship is struck at hundreds of m/s).
     private int jumpWindow = 0;
     private static final int JUMP_WINDOW_TICKS = 6;
     /** No body moves faster than this (m/s, 100 blocks a tick): a step past it is a position jump, never motion. */
@@ -729,9 +729,9 @@ public class FullStopCapability {
      * keeps {@link #MAX_QUEUED_SAMPLES}, and a server stall longer than that many client ticks (a new world generating
      * its chunks, a lag spike) overflows it. Its position is taken without measuring the move: the velocity history is
      * kept, nothing is felt or lost this step, and the next sample is measured from here as usual. Measured, the dropped
-     * ticks' travel read as one tick's and the next tick as a stop: up to 60 m/s gained and lost per tick for a player
-     * walking and jumping about while the server caught up, which built the blackout's nausea and blindness (the owner,
-     * 2026-10-23, in a Multiworld world generating round them), and the speed "lost" counted toward impacts.
+     * ticks' travel would read as one tick's and the next tick as a stop: up to 60 m/s gained and lost per tick for a
+     * player walking and jumping about, which builds the blackout's nausea and blindness, and the speed "lost" would
+     * count toward impacts.
      */
     private void reanchor(Vec3 position, boolean onGround, float yaw) {
         previousPosition = position;
@@ -1096,7 +1096,7 @@ public class FullStopCapability {
         // Held by a block (vanilla's makeStuckInBlock: powder snow, cobwebs, sweet berry bushes, any mod's block that does
         // the same) this tick or just before: the block takes the body's speed as a cushion, as vanilla takes it (the fall
         // distance reset, no fall damage), so nothing of what it took counts as lost or is felt, and the body is measured
-        // afresh from where the block holds it (see StuckBlocks). The 2026-10-31 report: a fall into powder snow hurt.
+        // afresh from where the block holds it (see StuckBlocks).
         if (net.camacraft.fullstop.common.physics.rules.StuckBlocks.cushions(entity)) {
             currentPosition = position;
             previousPosition = currentPosition;
@@ -1158,9 +1158,8 @@ public class FullStopCapability {
         // The tick a body a ship carries (or its plating holds) crouches or stands up, the server puts it in two
         // places - its client's move packet lands it where that client's ship pose had it, then VS's ship-relative
         // setPos moves it on with the ship - and the jump between the two reads as its own motion at the ship's
-        // speed: a player crouching in a room on a plated ship doing 30 m/s was billed a 30 m/s strike on the
-        // room's wall (7 to 17 damage per crouch, the owner's report of 2026-09-30). No pose change moves a body
-        // that fast. On that tick and the next, a carried body's own motion is nothing (its carry stays the
+        // speed, which would bill a player crouching on a fast ship for a strike on its walls. No pose change moves
+        // a body that fast. On that tick and the next, a carried body's own motion is nothing (its carry stays the
         // ship's), and the jump is dropped rather than folded into the carry, which the ship-hit judgement reads.
         if (net.camacraft.fullstop.common.physics.PerfSwitches.idleFastPaths() && entity instanceof PoseFlips flips) {
             // the pose count, not the pose (synched data, read through a lock): it moves whenever the pose is set anew
@@ -1175,8 +1174,8 @@ public class FullStopCapability {
             stepPoseFlips = Integer.MIN_VALUE;
         }
         // Getting into or out of a vehicle is the same kind of jump (the seat, then the dismount spot beside it):
-        // a player getting out of a car on the plating of a ship cruising at 300 m/s was read as a 12 m/s jolt of
-        // the deck under them and thrown off with the deck's motion, at 350 m/s (2026-09-30).
+        // unmarked, a player getting out of a car on the plating of a fast ship reads it as a jolt of the deck
+        // under them and is thrown off with the deck's motion.
         noteVehicle(entity);
         if (poseChangedLately(entity, 1) && ridesShip(entity)) {
             actualVelocity = Vec3.ZERO;
@@ -1199,9 +1198,9 @@ public class FullStopCapability {
         // so a genuinely fast entity is only suppressed for the one flagged tick.
         double measuredSpeed = actualVelocity.length();
         // Past MAX_PLAUSIBLE_MPS it is a jump whatever came before: two jumps in a row (into Valkyrien Skies' shipyard
-        // and out again, a seat's ship deleted under its rider) passed the relative test the second time, against the
-        // first jump's "speed", and every sweep then ran over millions of blocks, loading each chunk on the way (the
-        // button sweep held the server thread for good, harness cel_spin 2026-10-24).
+        // and out again, a seat's ship deleted under its rider) pass the relative test the second time, against the
+        // first jump's "speed", and every sweep then runs over millions of blocks, loading each chunk on the way,
+        // which hangs the server thread.
         boolean impossible = measuredSpeed > MAX_PLAUSIBLE_MPS;
         if (impossible || measuredSpeed > lastMeasuredSpeed * 3 + 60.0) {
             lastMeasuredSpeed = impossible ? 0.0 : measuredSpeed;
@@ -1610,8 +1609,6 @@ public class FullStopCapability {
      * Whether the entity has stood on ship {@code shipId} without a break since at least {@code ticks} ticks before
      * {@code gameTime}: it was aboard before whatever it is meeting now, not something that only got onto the ship as
      * it ran into it.
-     *
-     * @since round 2026-10-10
      */
     public boolean aboardSince(long shipId, long gameTime, int ticks) {
         return shipId == standingShipNow && standingSinceTick != Long.MIN_VALUE && gameTime - standingSinceTick >= ticks;
@@ -1834,8 +1831,8 @@ public class FullStopCapability {
     /**
      * Whether the entity's position was set (a teleport, a server correction, Valkyrien Skies putting it back or on a
      * ship) within the last few ticks: the move that follows is that jump, not motion, and no path judges it (impacts,
-     * strikes on blocks and ship blocks, a client's hull contacts). Without it a player teleported beside a ship was
-     * judged by the hull sweep's strike at 463 m/s and killed (620 damage, harness car_spin60, 2026-10-04).
+     * strikes on blocks and ship blocks, a client's hull contacts). Without it a player teleported beside a ship is
+     * judged by the hull sweep's strike at hundreds of m/s and killed.
      */
     public boolean jumpedLately() {
         return jumpWindow > 0;
